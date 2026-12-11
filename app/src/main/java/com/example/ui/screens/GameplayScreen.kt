@@ -56,6 +56,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,9 +72,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -120,6 +121,7 @@ import com.example.ui.theme.RoyalRim
 import com.example.ui.theme.RubikFamily
 import com.example.ui.theme.SourceCodeProFamily
 import kotlinx.coroutines.delay
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private data class ActiveDragSession(
@@ -129,6 +131,11 @@ private data class ActiveDragSession(
     val count: Int,
     val pointerInRoot: Offset
 )
+
+private sealed interface ResolvedDropTarget {
+    data class ColumnTarget(val colIdx: Int) : ResolvedDropTarget
+    data class TrayTarget(val trayIdx: Int) : ResolvedDropTarget
+}
 
 @Composable
 fun GameplayScreen(
@@ -152,8 +159,8 @@ fun GameplayScreen(
         mutableStateOf(board.levelConfig.level == 1)
     }
 
-    // Coordinate maps relative to the root GameplayScreen Box for flying arc & drag drop targeting
-    var rootOffsetInWindow by remember { mutableStateOf(Offset.Zero) }
+    // Coordinate maps relative to the root GameplayScreen Box
+    var rootOffsetInRoot by remember { mutableStateOf(Offset.Zero) }
     val columnBounds = remember { mutableStateMapOf<Int, Rect>() }
     val trayBounds = remember { mutableStateMapOf<Int, Rect>() }
 
@@ -161,15 +168,86 @@ fun GameplayScreen(
     val flightProgress = remember { Animatable(1f) }
     var animatingPourEvent by remember { mutableStateOf<PourAnimationEvent?>(null) }
     var landedAnimEvent by remember { mutableStateOf<PourAnimationEvent?>(null) }
+    var skipNextFlightSeq by remember { mutableIntStateOf(-1) }
 
     // Drag-to-pour live state
     var dragSession by remember { mutableStateOf<ActiveDragSession?>(null) }
-    val dragHitSlopPx = with(density) { 14.dp.toPx() }
+    val horizSlopPx = with(density) { 10.dp.toPx() }
+    val topMarkerExtensionPx = with(density) { 46.dp.toPx() }
+    val bottomSlopPx = with(density) { 18.dp.toPx() }
+    val trayHitSlopPx = with(density) { 12.dp.toPx() }
+    val visualJellyLiftPx = with(density) { 26.dp.toPx() }
+
+    val latestBoard by rememberUpdatedState(board)
+    val latestOnDirectColumnPour by rememberUpdatedState(onDirectColumnPour)
+    val latestOnDirectColumnToTray by rememberUpdatedState(onDirectColumnToTray)
+    val latestOnDirectTrayToColumn by rememberUpdatedState(onDirectTrayToColumn)
+
+    fun resolveDropTarget(drag: ActiveDragSession): ResolvedDropTarget? {
+        val finger = drag.pointerInRoot
+        val visualCenter = Offset(finger.x, finger.y - visualJellyLiftPx)
+        val probePoints = listOf(finger, visualCenter)
+
+        // 1. If dragging from a column, check open empty unlocked tray slots using live finger position
+        if (drag.fromColumn != null) {
+            val hitTray = trayBounds.entries
+                .filter { (idx, _) ->
+                    val slot = latestBoard.tray.getOrNull(idx)
+                    slot != null && !slot.isLocked && slot.jelly == null
+                }
+                .firstOrNull { (_, rect) ->
+                    rect.inflate(trayHitSlopPx).contains(finger)
+                }?.key
+            if (hitTray != null) return ResolvedDropTarget.TrayTarget(hitTray)
+        }
+
+        // 2. Check extended column hit boxes (including status marker header tab above each column)
+        val matchingCols = columnBounds.entries.filter { (idx, rect) ->
+            if (idx == drag.fromColumn) return@filter false
+            val extended = Rect(
+                left = rect.left - horizSlopPx,
+                top = rect.top - topMarkerExtensionPx,
+                right = rect.right + horizSlopPx,
+                bottom = rect.bottom + bottomSlopPx
+            )
+            probePoints.any { extended.contains(it) }
+        }
+        val bestCol = matchingCols.minByOrNull { (idx, rect) ->
+            val validBias = if (latestBoard.columns[idx].canReceive(drag.color)) 0f else 10000f
+            validBias + abs(rect.center.x - finger.x)
+        }?.key
+        if (bestCol != null) return ResolvedDropTarget.ColumnTarget(bestCol)
+
+        return null
+    }
+
+    val finishDrag: () -> Unit = {
+        val currentDrag = dragSession
+        dragSession = null
+        if (currentDrag != null) {
+            val target = resolveDropTarget(currentDrag)
+            when {
+                currentDrag.fromColumn != null && target is ResolvedDropTarget.ColumnTarget -> {
+                    skipNextFlightSeq = latestBoard.pourAnimSeq + 1
+                    latestOnDirectColumnPour(currentDrag.fromColumn, target.colIdx)
+                }
+                currentDrag.fromColumn != null && target is ResolvedDropTarget.TrayTarget -> {
+                    skipNextFlightSeq = latestBoard.pourAnimSeq + 1
+                    latestOnDirectColumnToTray(currentDrag.fromColumn, target.trayIdx)
+                }
+                currentDrag.fromTray != null && target is ResolvedDropTarget.ColumnTarget -> {
+                    skipNextFlightSeq = latestBoard.pourAnimSeq + 1
+                    latestOnDirectTrayToColumn(currentDrag.fromTray, target.colIdx)
+                }
+            }
+        }
+    }
 
     LaunchedEffect(board.pourAnimSeq) {
         val ev = board.lastPourEvent ?: return@LaunchedEffect
         if (board.pourAnimSeq <= 0) return@LaunchedEffect
-        if (reducedMotion) {
+        val droppedDirectly = (board.pourAnimSeq == skipNextFlightSeq)
+        if (reducedMotion || droppedDirectly) {
             animatingPourEvent = null
             landedAnimEvent = ev
         } else {
@@ -186,21 +264,11 @@ fun GameplayScreen(
         dragSession = null
     }
 
-    val hoverTargetCol: Int? = remember(dragSession) {
-        val d = dragSession ?: return@remember null
-        val p = d.pointerInRoot
-        columnBounds.entries.firstOrNull { (idx, rect) ->
-            idx != d.fromColumn && rect.inflate(dragHitSlopPx).contains(p)
-        }?.key
+    val liveHoverTarget: ResolvedDropTarget? = remember(dragSession, board.tray) {
+        dragSession?.let { resolveDropTarget(it) }
     }
-    val hoverTargetTray: Int? = remember(dragSession) {
-        val d = dragSession ?: return@remember null
-        if (d.fromColumn == null) return@remember null
-        val p = d.pointerInRoot
-        trayBounds.entries.firstOrNull { (_, rect) ->
-            rect.inflate(dragHitSlopPx).contains(p)
-        }?.key
-    }
+    val hoverTargetCol: Int? = (liveHoverTarget as? ResolvedDropTarget.ColumnTarget)?.colIdx
+    val hoverTargetTray: Int? = (liveHoverTarget as? ResolvedDropTarget.TrayTarget)?.trayIdx
 
     // Highlight valid drop destinations when a column/tray jelly is selected OR dragged
     val activeMoveColor: JellyColor? = remember(
@@ -257,13 +325,12 @@ fun GameplayScreen(
         modifier = Modifier
             .fillMaxSize()
             .onGloballyPositioned { coords ->
-                rootOffsetInWindow = coords.positionInWindow()
+                rootOffsetInRoot = coords.positionInRoot()
             }
     ) {
         CandyMeadowBackground(darkenAlpha = 0.34f, blurred = true)
 
         if (adaptive.useLandscapeGameplaySplit) {
-            // Landscape split layout: Board on left, Goal/Guide/Tray/Boosters on right
             Row(
                 modifier = Modifier
                     .fillMaxSize()
@@ -295,27 +362,24 @@ fun GameplayScreen(
                         animatingPourEvent = animatingPourEvent,
                         landedAnimEvent = landedAnimEvent,
                         showComboBanner = showComboBanner,
-                        rootOffsetInWindow = rootOffsetInWindow,
+                        rootOffsetInRoot = rootOffsetInRoot,
                         columnBounds = columnBounds,
                         onColumnBoundsChanged = { idx, rect -> columnBounds[idx] = rect },
-                        onColumnTap = onColumnTap,
-                        onJellyTap = onJellyTap,
+                        onColumnTap = { colIdx ->
+                            skipNextFlightSeq = -1
+                            onColumnTap(colIdx)
+                        },
+                        onJellyTap = { colIdx, jellyIdx ->
+                            skipNextFlightSeq = -1
+                            onJellyTap(colIdx, jellyIdx)
+                        },
                         onColumnDragStart = { colIdx, color, count, posInRoot ->
                             dragSession = ActiveDragSession(colIdx, null, color, count, posInRoot)
                         },
-                        onDragDelta = { delta ->
-                            dragSession = dragSession?.copy(pointerInRoot = dragSession!!.pointerInRoot + delta)
+                        onDragMove = { posInRoot ->
+                            dragSession = dragSession?.copy(pointerInRoot = posInRoot)
                         },
-                        onDragEnd = {
-                            val d = dragSession
-                            dragSession = null
-                            if (d?.fromColumn != null) {
-                                when {
-                                    hoverTargetCol != null -> onDirectColumnPour(d.fromColumn, hoverTargetCol)
-                                    hoverTargetTray != null -> onDirectColumnToTray(d.fromColumn, hoverTargetTray)
-                                }
-                            }
-                        },
+                        onDragEnd = finishDrag,
                         onDragCancel = { dragSession = null },
                         modifier = Modifier
                             .weight(1f)
@@ -354,26 +418,24 @@ fun GameplayScreen(
                         hintTrayIndex = board.hint?.let { if (it.sourceColumn < 0) -1 - it.sourceColumn else null },
                         highlightEmptyTargets = highlightEmptyTraySlots,
                         hoverTargetTray = hoverTargetTray,
+                        draggingFromTray = dragSession?.fromTray,
                         animatingPourEvent = animatingPourEvent,
                         landedAnimEvent = landedAnimEvent,
-                        rootOffsetInWindow = rootOffsetInWindow,
+                        rootOffsetInRoot = rootOffsetInRoot,
                         compact = true,
                         isInteractionLocked = board.activeBoosterMode != null,
                         onTrayBoundsChanged = { idx, rect -> trayBounds[idx] = rect },
-                        onTrayTap = onTrayTap,
+                        onTrayTap = { idx ->
+                            skipNextFlightSeq = -1
+                            onTrayTap(idx)
+                        },
                         onTrayDragStart = { trayIdx, color, posInRoot ->
                             dragSession = ActiveDragSession(null, trayIdx, color, 1, posInRoot)
                         },
-                        onDragDelta = { delta ->
-                            dragSession = dragSession?.copy(pointerInRoot = dragSession!!.pointerInRoot + delta)
+                        onDragMove = { posInRoot ->
+                            dragSession = dragSession?.copy(pointerInRoot = posInRoot)
                         },
-                        onDragEnd = {
-                            val d = dragSession
-                            dragSession = null
-                            if (d?.fromTray != null && hoverTargetCol != null) {
-                                onDirectTrayToColumn(d.fromTray, hoverTargetCol)
-                            }
-                        },
+                        onDragEnd = finishDrag,
                         onDragCancel = { dragSession = null }
                     )
 
@@ -381,12 +443,14 @@ fun GameplayScreen(
                         boosterCounts = boosterCounts,
                         activeMode = board.activeBoosterMode,
                         compact = true,
-                        onBoosterTap = onBoosterTap
+                        onBoosterTap = { b ->
+                            skipNextFlightSeq = -1
+                            onBoosterTap(b)
+                        }
                     )
                 }
             }
         } else {
-            // Portrait / Tablet centered column layout
             val outerHPad = if (adaptive.isNarrowPhone) 8.dp else adaptive.screenHorizontalPadding
             val outerVPad = if (adaptive.isShortHeight) 4.dp else 6.dp
             val gap = if (adaptive.isShortHeight || adaptive.isNarrowPhone) 6.dp else 8.dp
@@ -447,27 +511,24 @@ fun GameplayScreen(
                         animatingPourEvent = animatingPourEvent,
                         landedAnimEvent = landedAnimEvent,
                         showComboBanner = showComboBanner,
-                        rootOffsetInWindow = rootOffsetInWindow,
+                        rootOffsetInRoot = rootOffsetInRoot,
                         columnBounds = columnBounds,
                         onColumnBoundsChanged = { idx, rect -> columnBounds[idx] = rect },
-                        onColumnTap = onColumnTap,
-                        onJellyTap = onJellyTap,
+                        onColumnTap = { colIdx ->
+                            skipNextFlightSeq = -1
+                            onColumnTap(colIdx)
+                        },
+                        onJellyTap = { colIdx, jellyIdx ->
+                            skipNextFlightSeq = -1
+                            onJellyTap(colIdx, jellyIdx)
+                        },
                         onColumnDragStart = { colIdx, color, count, posInRoot ->
                             dragSession = ActiveDragSession(colIdx, null, color, count, posInRoot)
                         },
-                        onDragDelta = { delta ->
-                            dragSession = dragSession?.copy(pointerInRoot = dragSession!!.pointerInRoot + delta)
+                        onDragMove = { posInRoot ->
+                            dragSession = dragSession?.copy(pointerInRoot = posInRoot)
                         },
-                        onDragEnd = {
-                            val d = dragSession
-                            dragSession = null
-                            if (d?.fromColumn != null) {
-                                when {
-                                    hoverTargetCol != null -> onDirectColumnPour(d.fromColumn, hoverTargetCol)
-                                    hoverTargetTray != null -> onDirectColumnToTray(d.fromColumn, hoverTargetTray)
-                                }
-                            }
-                        },
+                        onDragEnd = finishDrag,
                         onDragCancel = { dragSession = null },
                         modifier = Modifier
                             .weight(1f)
@@ -482,26 +543,24 @@ fun GameplayScreen(
                         hintTrayIndex = board.hint?.let { if (it.sourceColumn < 0) -1 - it.sourceColumn else null },
                         highlightEmptyTargets = highlightEmptyTraySlots,
                         hoverTargetTray = hoverTargetTray,
+                        draggingFromTray = dragSession?.fromTray,
                         animatingPourEvent = animatingPourEvent,
                         landedAnimEvent = landedAnimEvent,
-                        rootOffsetInWindow = rootOffsetInWindow,
+                        rootOffsetInRoot = rootOffsetInRoot,
                         compact = compactControls,
                         isInteractionLocked = board.activeBoosterMode != null,
                         onTrayBoundsChanged = { idx, rect -> trayBounds[idx] = rect },
-                        onTrayTap = onTrayTap,
+                        onTrayTap = { idx ->
+                            skipNextFlightSeq = -1
+                            onTrayTap(idx)
+                        },
                         onTrayDragStart = { trayIdx, color, posInRoot ->
                             dragSession = ActiveDragSession(null, trayIdx, color, 1, posInRoot)
                         },
-                        onDragDelta = { delta ->
-                            dragSession = dragSession?.copy(pointerInRoot = dragSession!!.pointerInRoot + delta)
+                        onDragMove = { posInRoot ->
+                            dragSession = dragSession?.copy(pointerInRoot = posInRoot)
                         },
-                        onDragEnd = {
-                            val d = dragSession
-                            dragSession = null
-                            if (d?.fromTray != null && hoverTargetCol != null) {
-                                onDirectTrayToColumn(d.fromTray, hoverTargetCol)
-                            }
-                        },
+                        onDragEnd = finishDrag,
                         onDragCancel = { dragSession = null }
                     )
 
@@ -511,13 +570,16 @@ fun GameplayScreen(
                         boosterCounts = boosterCounts,
                         activeMode = board.activeBoosterMode,
                         compact = compactControls,
-                        onBoosterTap = onBoosterTap
+                        onBoosterTap = { b ->
+                            skipNextFlightSeq = -1
+                            onBoosterTap(b)
+                        }
                     )
                 }
             }
         }
 
-        // Flying parabolic jelly arc overlay
+        // Flying parabolic jelly arc overlay (tap pours, Magic Wand, Undo)
         if (animatingPourEvent != null) {
             FlyingJellyArcOverlay(
                 event = animatingPourEvent,
@@ -527,7 +589,7 @@ fun GameplayScreen(
             )
         }
 
-        // Live floating finger-following jelly stack during drag-to-pour
+        // Live floating finger-following jelly stack during drag-and-drop
         dragSession?.let { drag ->
             val refColRect = columnBounds[drag.fromColumn ?: hoverTargetCol ?: 0]
             val blockW = refColRect?.let {
@@ -545,7 +607,7 @@ fun GameplayScreen(
                     .offset {
                         IntOffset(
                             x = (drag.pointerInRoot.x - blockWPx / 2f).roundToInt(),
-                            y = (drag.pointerInRoot.y - blockHPx * visibleCount * 0.72f).roundToInt()
+                            y = (drag.pointerInRoot.y - visualJellyLiftPx - blockHPx * visibleCount * 0.5f).roundToInt()
                         )
                     }
                     .graphicsLayer {
@@ -578,13 +640,13 @@ private fun GameplayBoardCard(
     animatingPourEvent: PourAnimationEvent?,
     landedAnimEvent: PourAnimationEvent?,
     showComboBanner: Boolean,
-    rootOffsetInWindow: Offset,
+    rootOffsetInRoot: Offset,
     columnBounds: Map<Int, Rect>,
     onColumnBoundsChanged: (Int, Rect) -> Unit,
     onColumnTap: (Int) -> Unit,
     onJellyTap: (colIdx: Int, jellyIdx: Int) -> Unit,
     onColumnDragStart: (colIdx: Int, color: JellyColor, count: Int, posInRoot: Offset) -> Unit,
-    onDragDelta: (Offset) -> Unit,
+    onDragMove: (Offset) -> Unit,
     onDragEnd: () -> Unit,
     onDragCancel: () -> Unit,
     modifier: Modifier = Modifier
@@ -608,7 +670,6 @@ private fun GameplayBoardCard(
                     .fillMaxSize()
                     .padding(horizontal = if (adaptive.isNarrowPhone) 6.dp else 8.dp, vertical = 8.dp)
             ) {
-                // Active booster targeting banner or Hint banner
                 if (board.activeBoosterMode != null) {
                     Surface(
                         shape = RoundedCornerShape(50),
@@ -653,9 +714,9 @@ private fun GameplayBoardCard(
                             Spacer(Modifier.width(4.dp))
                             Text(
                                 text = if (board.hint.sourceColumn >= 0) {
-                                    "Try pouring Col ${board.hint.sourceColumn + 1} → Col ${board.hint.targetColumn + 1}"
+                                    "Drag Col ${board.hint.sourceColumn + 1} → Col ${board.hint.targetColumn + 1}"
                                 } else {
-                                    "Place Tray jelly → Col ${board.hint.targetColumn + 1}"
+                                    "Drag Tray jelly → Col ${board.hint.targetColumn + 1}"
                                 },
                                 fontFamily = RubikFamily,
                                 fontWeight = FontWeight.ExtraBold,
@@ -668,7 +729,6 @@ private fun GameplayBoardCard(
                     }
                 }
 
-                // Column State Markers Row
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -692,7 +752,6 @@ private fun GameplayBoardCard(
                     }
                 }
 
-                // Main Columns Grid (4..7 columns responsive)
                 Row(
                     modifier = Modifier
                         .weight(1f)
@@ -725,14 +784,14 @@ private fun GameplayBoardCard(
                                 landedAnimEvent.toStartSlot until (landedAnimEvent.toStartSlot + landedAnimEvent.count)
                             } else null,
                             landedSeq = landedAnimEvent?.seq ?: 0,
-                            rootOffsetInWindow = rootOffsetInWindow,
+                            rootOffsetInRoot = rootOffsetInRoot,
                             onBoundsMeasured = { rect -> onColumnBoundsChanged(colIdx, rect) },
                             onColumnTap = { onColumnTap(colIdx) },
                             onJellyTap = { jellyIdx -> onJellyTap(colIdx, jellyIdx) },
                             onDragStart = { color, count, posInRoot ->
                                 onColumnDragStart(colIdx, color, count, posInRoot)
                             },
-                            onDragDelta = onDragDelta,
+                            onDragMove = onDragMove,
                             onDragEnd = onDragEnd,
                             onDragCancel = onDragCancel,
                             modifier = Modifier
@@ -744,14 +803,12 @@ private fun GameplayBoardCard(
             }
         }
 
-        // Sparkle burst on newly sorted column
         ColumnSparkleBurst(
             burstSeq = board.sortedBurstSeq,
             columnIndex = board.lastSortedColumnIndex,
             columnBounds = columnBounds
         )
 
-        // Floating Combo xN Pop-Up
         AnimatedVisibility(
             visible = showComboBanner && board.combo >= 2,
             enter = scaleIn() + fadeIn(),
@@ -816,7 +873,6 @@ private fun GameplayTopHud(
             testTag = "gameplay_pause_button"
         )
 
-        // Centered Level + 3-Star Progress Pill
         Surface(
             modifier = Modifier
                 .weight(1f)
@@ -870,7 +926,6 @@ private fun GameplayTopHud(
             }
         }
 
-        // Moves Counter Pill (Blue default, Red pulsing when <= 5 moves)
         Box(
             modifier = Modifier
                 .scale(pulseScale)
@@ -1016,28 +1071,28 @@ private fun Level1GuideCard(
             val dstText = if (suggestedMove != null && suggestedMove.sourceColumn == selectedColumn) {
                 "Column ${suggestedMove.targetColumn + 1}"
             } else {
-                "a column with the same top color or an empty column"
+                "a matching color or empty column"
             }
-            stepTitle = "Step 2: Tap $dstText to Pour!"
-            stepBody = "Matching top jellies pour onto the same color or into any empty column. Fill 7 of one color to lock a column!"
+            stepTitle = "Drop onto $dstText!"
+            stepBody = "Drag directly or release onto the same top color or any empty column. Fill 7 to lock a column!"
         }
         movesUsed == 0 -> {
-            val srcText = if (suggestedMove != null && suggestedMove.sourceColumn >= 0) {
-                "Column ${suggestedMove.sourceColumn + 1}"
+            val moveHint = if (suggestedMove != null && suggestedMove.sourceColumn >= 0) {
+                "Col ${suggestedMove.sourceColumn + 1} → Col ${suggestedMove.targetColumn + 1}"
             } else {
-                "any column"
+                "matching top jellies"
             }
-            stepTitle = "Level 1 Guide • Tap or Drag $srcText"
-            stepBody = "Tap or drag top matching jellies onto the same color or an empty column. Tray slots hold 1 extra jelly anytime!"
+            stepTitle = "Level 1 Guide • Drag & Drop ($moveHint)"
+            stepBody = "Press and drag top jellies directly onto the same color or an empty column — release to pour! You can also drag 1 jelly to the Tray below."
         }
         else -> {
             val srcText = if (suggestedMove != null && suggestedMove.sourceColumn >= 0) {
-                "Column ${suggestedMove.sourceColumn + 1} → Column ${suggestedMove.targetColumn + 1}"
+                "Col ${suggestedMove.sourceColumn + 1} → Col ${suggestedMove.targetColumn + 1}"
             } else {
                 "matching colors together"
             }
-            stepTitle = "Great Pour! Keep Going"
-            stepBody = "Next tip: try $srcText. Fill all 7 slots in a column with one color & shape to sort and lock it!"
+            stepTitle = "Nice Drop! Keep Sorting"
+            stepBody = "Next move: drag $srcText. Stack all 7 matching jellies in a column to sort and lock it!"
         }
     }
 
@@ -1192,7 +1247,7 @@ private fun ColumnStatusMarker(
             }
             isHintSource || isHintTarget -> {
                 Text(
-                    text = if (isHintSource) "TAP" else "DROP",
+                    text = if (isHintSource) "DRAG" else "DROP",
                     fontFamily = RubikFamily,
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 9.sp,
@@ -1235,12 +1290,12 @@ private fun JellyColumnView(
     hiddenDestinationSlotRange: IntRange?,
     landedSlotRange: IntRange?,
     landedSeq: Int,
-    rootOffsetInWindow: Offset,
+    rootOffsetInRoot: Offset,
     onBoundsMeasured: (Rect) -> Unit,
     onColumnTap: () -> Unit,
     onJellyTap: (Int) -> Unit,
     onDragStart: (color: JellyColor, count: Int, posInRoot: Offset) -> Unit,
-    onDragDelta: (Offset) -> Unit,
+    onDragMove: (Offset) -> Unit,
     onDragEnd: () -> Unit,
     onDragCancel: () -> Unit,
     modifier: Modifier = Modifier
@@ -1258,7 +1313,6 @@ private fun JellyColumnView(
         }
     }
 
-    // Celebration pop when column becomes 7/7 sorted
     val sortedPop = remember { Animatable(1f) }
     LaunchedEffect(column.isSorted) {
         if (column.isSorted && !reducedMotion) {
@@ -1270,6 +1324,13 @@ private fun JellyColumnView(
     var localBoundsInRoot by remember { mutableStateOf(Rect.Zero) }
     val latestColumn by rememberUpdatedState(column)
     val latestBoosterActive by rememberUpdatedState(isBoosterModeActive)
+    val latestRootOffset by rememberUpdatedState(rootOffsetInRoot)
+    val latestOnBoundsMeasured by rememberUpdatedState(onBoundsMeasured)
+    val latestOnColumnTap by rememberUpdatedState(onColumnTap)
+    val latestOnDragStart by rememberUpdatedState(onDragStart)
+    val latestOnDragMove by rememberUpdatedState(onDragMove)
+    val latestOnDragEnd by rememberUpdatedState(onDragEnd)
+    val latestOnDragCancel by rememberUpdatedState(onDragCancel)
 
     val colShape = RoundedCornerShape(16.dp)
     val borderColor = when {
@@ -1294,9 +1355,9 @@ private fun JellyColumnView(
             .offset { IntOffset(shakeOffset.value.roundToInt(), 0) }
             .scale(sortedPop.value)
             .onGloballyPositioned { coords ->
-                val rect = coords.boundsInWindow().translate(-rootOffsetInWindow)
+                val rect = coords.boundsInRoot().translate(-latestRootOffset)
                 localBoundsInRoot = rect
-                onBoundsMeasured(rect)
+                latestOnBoundsMeasured(rect)
             }
             .testTag("board_column_$colIdx")
             .clip(colShape)
@@ -1312,21 +1373,20 @@ private fun JellyColumnView(
                         val col = latestColumn
                         val topCol = col.topColor
                         if (!latestBoosterActive && !col.isFrozen && !col.isSorted && topCol != null) {
-                            onDragStart(topCol, col.topRunCount, localBoundsInRoot.topLeft + localPos)
+                            latestOnDragStart(topCol, col.topRunCount, localBoundsInRoot.topLeft + localPos)
                         }
                     },
-                    onDrag = { change, dragAmount ->
+                    onDrag = { change, _ ->
                         change.consume()
-                        onDragDelta(dragAmount)
+                        latestOnDragMove(localBoundsInRoot.topLeft + change.position)
                     },
-                    onDragEnd = onDragEnd,
-                    onDragCancel = onDragCancel
+                    onDragEnd = { latestOnDragEnd() },
+                    onDragCancel = { latestOnDragCancel() }
                 )
             }
-            .clickable(onClick = onColumnTap)
+            .clickable { latestOnColumnTap() }
             .padding(horizontal = 3.dp, vertical = 5.dp)
     ) {
-        // Stack of 7 slots rendered top-to-bottom (slot 6 down to slot 0)
         Column(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -1385,15 +1445,16 @@ private fun TrayPanel(
     hintTrayIndex: Int?,
     highlightEmptyTargets: Boolean,
     hoverTargetTray: Int?,
+    draggingFromTray: Int?,
     animatingPourEvent: PourAnimationEvent?,
     landedAnimEvent: PourAnimationEvent?,
-    rootOffsetInWindow: Offset,
+    rootOffsetInRoot: Offset,
     compact: Boolean,
     isInteractionLocked: Boolean,
     onTrayBoundsChanged: (Int, Rect) -> Unit,
     onTrayTap: (Int) -> Unit,
     onTrayDragStart: (trayIdx: Int, color: JellyColor, posInRoot: Offset) -> Unit,
-    onDragDelta: (Offset) -> Unit,
+    onDragMove: (Offset) -> Unit,
     onDragEnd: () -> Unit,
     onDragCancel: () -> Unit
 ) {
@@ -1401,6 +1462,13 @@ private fun TrayPanel(
     val lockSlotSize = if (compact) 42.dp else 48.dp
     val slotGap = if (compact) 8.dp else 12.dp
     val latestLocked by rememberUpdatedState(isInteractionLocked)
+    val latestRootOffset by rememberUpdatedState(rootOffsetInRoot)
+    val latestOnTrayBoundsChanged by rememberUpdatedState(onTrayBoundsChanged)
+    val latestOnTrayTap by rememberUpdatedState(onTrayTap)
+    val latestOnTrayDragStart by rememberUpdatedState(onTrayDragStart)
+    val latestOnDragMove by rememberUpdatedState(onDragMove)
+    val latestOnDragEnd by rememberUpdatedState(onDragEnd)
+    val latestOnDragCancel by rememberUpdatedState(onDragCancel)
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -1431,6 +1499,7 @@ private fun TrayPanel(
                     val isSelected = selectedTrayIndex == idx
                     val isHint = hintTrayIndex == idx
                     val isHiddenForFlight = animatingPourEvent != null && animatingPourEvent.toColumn == (-1 - idx)
+                    val isHiddenForDrag = draggingFromTray == idx
                     val landedSeq = if (landedAnimEvent != null && landedAnimEvent.toColumn == (-1 - idx)) landedAnimEvent.seq else 0
                     val isValidEmptyTarget = highlightEmptyTargets && !slot.isLocked && slot.jelly == null
                     val isHover = hoverTargetTray == idx
@@ -1440,7 +1509,7 @@ private fun TrayPanel(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
                                 .testTag("tray_slot_$idx")
-                                .clickable { onTrayTap(idx) }
+                                .clickable { latestOnTrayTap(idx) }
                         ) {
                             Box(
                                 modifier = Modifier
@@ -1475,9 +1544,9 @@ private fun TrayPanel(
                             modifier = Modifier
                                 .size(slotSize)
                                 .onGloballyPositioned { coords ->
-                                    val rect = coords.boundsInWindow().translate(-rootOffsetInWindow)
+                                    val rect = coords.boundsInRoot().translate(-latestRootOffset)
                                     slotBoundsInRoot = rect
-                                    onTrayBoundsChanged(idx, rect)
+                                    latestOnTrayBoundsChanged(idx, rect)
                                 }
                                 .testTag("tray_slot_$idx")
                                 .clip(CircleShape)
@@ -1503,22 +1572,22 @@ private fun TrayPanel(
                                         onDragStart = { localPos ->
                                             val curJelly = latestSlot.jelly
                                             if (!latestLocked && curJelly != null) {
-                                                onTrayDragStart(idx, curJelly, slotBoundsInRoot.topLeft + localPos)
+                                                latestOnTrayDragStart(idx, curJelly, slotBoundsInRoot.topLeft + localPos)
                                             }
                                         },
-                                        onDrag = { change, dragAmount ->
+                                        onDrag = { change, _ ->
                                             change.consume()
-                                            onDragDelta(dragAmount)
+                                            latestOnDragMove(slotBoundsInRoot.topLeft + change.position)
                                         },
-                                        onDragEnd = onDragEnd,
-                                        onDragCancel = onDragCancel
+                                        onDragEnd = { latestOnDragEnd() },
+                                        onDragCancel = { latestOnDragCancel() }
                                     )
                                 }
-                                .clickable { onTrayTap(idx) }
+                                .clickable { latestOnTrayTap(idx) }
                                 .padding(6.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            if (slot.jelly != null && !isHiddenForFlight) {
+                            if (slot.jelly != null && !isHiddenForFlight && !isHiddenForDrag) {
                                 JellyBlock(
                                     color = slot.jelly,
                                     isLifted = isSelected,
