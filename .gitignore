@@ -1,0 +1,24 @@
+# Gradle & Build
+.gradle/
+build/
+app/build/
+app/release/
+.kotlin/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# IDE & Local config
+.idea/
+*.iml
+local.properties
+.DS_Store
+
+# Secrets & Keystores (NEVER commit)
+.env
+*.jks
+*.keystore
+*.p12
+*.pem
+google-services.json

@@ -1,0 +1,791 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.CardGiftcard
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Gavel
+import androidx.compose.material.icons.rounded.MonetizationOn
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.model.LeaderboardEntry
+import com.example.model.PlayerState
+import com.example.ui.components.CandyAvatar
+import com.example.ui.components.CandyStyle
+import com.example.ui.components.GlossyButton
+import com.example.ui.components.StrokedText
+import com.example.ui.theme.CandyAmber
+import com.example.ui.theme.CandyAmberTop
+import com.example.ui.theme.CandyBlue
+import com.example.ui.theme.CandyBlueTop
+import com.example.ui.theme.CandyGreen
+import com.example.ui.theme.CandyRed
+import com.example.ui.theme.CreamWell
+import com.example.ui.theme.DynaPuffFamily
+import com.example.ui.theme.GoldCoin
+import com.example.ui.theme.OnCandyAmber
+import com.example.ui.theme.OnCreamWell
+import com.example.ui.theme.PrimaryAmethyst
+import com.example.ui.theme.PrimaryContainerAmethyst
+import com.example.ui.theme.RoyalBackdrop
+import com.example.ui.theme.RoyalDeep
+import com.example.ui.theme.RoyalRim
+import com.example.ui.theme.RubikFamily
+import com.example.ui.theme.SourceCodeProFamily
+
+/**
+ * Matches stitch_jelly_saga_ui_ux_design/shop_bundles/code.html:
+ * Cream cards with thick RoyalRim borders and glossy colored footer strips!
+ */
+@Composable
+fun ShopBundlesScreen(
+    playerState: PlayerState,
+    isStarterPackActive: Boolean,
+    onOpenStarterPack: () -> Unit,
+    onOpenPowerUpShop: () -> Unit,
+    onPurchaseRemoveAds: () -> Unit,
+    onPurchaseBasicBundle: () -> Unit,
+    onPurchaseProBundle: () -> Unit,
+    onPurchaseCoinPack: (coins: Int, priceLabel: String) -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        // Header Row: Shop Title + Boosters Shortcut
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                StrokedText(
+                    text = "Shop",
+                    fontSize = 28.sp,
+                    color = GoldCoin,
+                    strokeWidthPx = 6f,
+                    textAlign = TextAlign.Start
+                )
+                GlossyButton(
+                    text = "Boosters",
+                    onClick = onOpenPowerUpShop,
+                    style = CandyStyle.BLUE,
+                    icon = Icons.Rounded.AutoAwesome,
+                    fontSize = 14.sp,
+                    testTag = "shop_open_powerups_button"
+                )
+            }
+        }
+
+        // Optional Limited-Time Starter Pack Banner
+        if (isStarterPackActive) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = PrimaryAmethyst,
+                    border = BorderStroke(3.dp, GoldCoin),
+                    shadowElevation = 8.dp
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "WELCOME GIFT • 80% OFF",
+                                fontFamily = RubikFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 11.sp,
+                                color = GoldCoin
+                            )
+                            StrokedText(
+                                text = "Starter Pack",
+                                fontSize = 20.sp,
+                                color = Color.White,
+                                strokeWidthPx = 5f,
+                                textAlign = TextAlign.Start
+                            )
+                            Text(
+                                text = "1,000 Coins + 3x Boosters + 1h ∞",
+                                fontFamily = RubikFamily,
+                                fontSize = 12.sp,
+                                color = CreamWell
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        GlossyButton(
+                            text = "View",
+                            onClick = onOpenStarterPack,
+                            style = CandyStyle.GREEN,
+                            icon = Icons.Rounded.CardGiftcard,
+                            fontSize = 14.sp,
+                            testTag = "shop_starter_pack_button"
+                        )
+                    }
+                }
+            }
+        }
+
+        // 1. Remove Ads Card (Stitch exact: Cream top with 3 bullets + Amber footer strip)
+        item {
+            StitchShopStripCard(
+                footerTitle = "Remove Ads",
+                footerTopColor = CandyAmberTop,
+                footerBottomColor = CandyAmber,
+                footerTitleColor = OnCandyAmber,
+                footerStrokeTitle = false,
+                priceText = if (playerState.removeAdsPurchased) "Owned" else "$3.99",
+                buttonEnabled = !playerState.removeAdsPurchased,
+                buttonTestTag = "shop_remove_ads_button",
+                onButtonClick = onPurchaseRemoveAds
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(58.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(if (playerState.removeAdsPurchased) CandyGreen.copy(alpha = 0.16f) else CandyRed.copy(alpha = 0.14f))
+                            .border(2.dp, if (playerState.removeAdsPurchased) CandyGreen else CandyRed, RoundedCornerShape(18.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (playerState.removeAdsPurchased) Icons.Rounded.CheckCircle else Icons.Rounded.Block,
+                            contentDescription = "Remove ads",
+                            tint = if (playerState.removeAdsPurchased) CandyGreen else CandyRed,
+                            modifier = Modifier.size(34.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        ShopBulletLine("Remove obligatory ads")
+                        ShopBulletLine("Remove banner ads")
+                        ShopBulletLine("Keep optional reward ads")
+                    }
+                }
+            }
+        }
+
+        // 2. "Bundles" Section Banner (matches Stitch glossy purple bar)
+        item {
+            StitchSectionBanner("Bundles")
+        }
+
+        // 3. Basic Bundle Card (Cream top + Amethyst footer strip)
+        item {
+            StitchShopStripCard(
+                footerTitle = "Basic Bundle",
+                footerTopColor = PrimaryContainerAmethyst,
+                footerBottomColor = PrimaryAmethyst,
+                footerTitleColor = Color.White,
+                footerStrokeTitle = true,
+                priceText = "$2.99",
+                buttonEnabled = true,
+                buttonTestTag = "shop_basic_bundle_button",
+                onButtonClick = onPurchaseBasicBundle
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    BundleRewardBadge(Icons.Rounded.MonetizationOn, "500", "Coins", Color(0xFFB86200))
+                    BundleRewardBadge(Icons.Rounded.Shuffle, "x2", "Shuffle", PrimaryAmethyst)
+                    BundleRewardBadge(Icons.Rounded.Gavel, "x2", "Smash", CandyRed)
+                    BundleRewardBadge(Icons.Rounded.AutoFixHigh, "x2", "Wand", CandyBlue)
+                }
+            }
+        }
+
+        // 4. Pro Bundle Card (Cream top + Candy Blue footer strip)
+        item {
+            StitchShopStripCard(
+                footerTitle = "Pro Bundle",
+                footerTopColor = CandyBlueTop,
+                footerBottomColor = CandyBlue,
+                footerTitleColor = Color.White,
+                footerStrokeTitle = true,
+                priceText = "$7.99",
+                buttonEnabled = true,
+                buttonTestTag = "shop_pro_bundle_button",
+                onButtonClick = onPurchaseProBundle
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    BundleRewardBadge(Icons.Rounded.MonetizationOn, "1,500", "Coins", Color(0xFFB86200))
+                    BundleRewardBadge(Icons.Rounded.Favorite, "2hr", "∞ Lives", CandyRed)
+                    BundleRewardBadge(Icons.Rounded.AutoAwesome, "x5", "All 4", PrimaryAmethyst)
+                }
+            }
+        }
+
+        // 5. "Coins" Section Banner
+        item {
+            StitchSectionBanner("Coins")
+        }
+
+        // 6. Coin Packs (Cream cards with 4.dp RoyalRim border + Glossy Green price button!)
+        val coinPacks = listOf(
+            Triple("500 Coins", 500, "$0.99"),
+            Triple("1,200 Coins", 1200, "$1.99"),
+            Triple("3,000 Coins", 3000, "$4.99"),
+            Triple("7,500 Coins", 7500, "$9.99")
+        )
+        items(coinPacks) { (label, amount, price) ->
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = CreamWell,
+                border = BorderStroke(3.5.dp, RoyalRim),
+                shadowElevation = 6.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(Brush.verticalGradient(listOf(CandyAmberTop, GoldCoin)))
+                                .border(2.dp, RoyalRim, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.MonetizationOn,
+                                contentDescription = null,
+                                tint = OnCandyAmber,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = label,
+                                fontFamily = DynaPuffFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 18.sp,
+                                color = OnCreamWell
+                            )
+                            Text(
+                                text = "Instant coin top-up",
+                                fontFamily = RubikFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.sp,
+                                color = OnCreamWell.copy(alpha = 0.68f)
+                            )
+                        }
+                    }
+                    GlossyButton(
+                        text = price,
+                        onClick = { onPurchaseCoinPack(amount, price) },
+                        style = CandyStyle.GREEN,
+                        fontSize = 15.sp,
+                        testTag = "shop_coin_pack_$amount"
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StitchSectionBanner(title: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = PrimaryAmethyst,
+        border = BorderStroke(2.5.dp, CreamWell),
+        shadowElevation = 4.dp
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(PrimaryContainerAmethyst, PrimaryAmethyst)))
+                .padding(vertical = 8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            StrokedText(
+                text = title,
+                fontSize = 20.sp,
+                color = Color.White,
+                strokeWidthPx = 5f
+            )
+        }
+    }
+}
+
+@Composable
+private fun StitchShopStripCard(
+    footerTitle: String,
+    footerTopColor: Color,
+    footerBottomColor: Color,
+    footerTitleColor: Color,
+    footerStrokeTitle: Boolean,
+    priceText: String,
+    buttonEnabled: Boolean,
+    buttonTestTag: String,
+    onButtonClick: () -> Unit,
+    bodyContent: @Composable () -> Unit
+) {
+    val cardShape = RoundedCornerShape(24.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(8.dp, cardShape)
+            .clip(cardShape)
+            .background(CreamWell)
+            .border(3.5.dp, RoyalRim, cardShape)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp)
+        ) {
+            bodyContent()
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(footerTopColor, footerBottomColor)))
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            if (footerStrokeTitle) {
+                StrokedText(
+                    text = footerTitle,
+                    fontSize = 18.sp,
+                    color = footerTitleColor,
+                    strokeWidthPx = 4.5f,
+                    textAlign = TextAlign.Start
+                )
+            } else {
+                Text(
+                    text = footerTitle,
+                    fontFamily = DynaPuffFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 18.sp,
+                    color = footerTitleColor
+                )
+            }
+            GlossyButton(
+                text = priceText,
+                onClick = onButtonClick,
+                enabled = buttonEnabled,
+                style = CandyStyle.GREEN,
+                fontSize = 15.sp,
+                testTag = buttonTestTag
+            )
+        }
+    }
+}
+
+@Composable
+private fun ShopBulletLine(text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            imageVector = Icons.Rounded.CheckCircle,
+            contentDescription = null,
+            tint = CandyGreen,
+            modifier = Modifier.size(16.dp)
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = text,
+            fontFamily = RubikFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 13.sp,
+            color = OnCreamWell
+        )
+    }
+}
+
+@Composable
+private fun BundleRewardBadge(
+    icon: ImageVector,
+    amount: String,
+    label: String,
+    tint: Color
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(tint.copy(alpha = 0.14f))
+                .border(1.5.dp, tint.copy(alpha = 0.45f), RoundedCornerShape(14.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = tint,
+                modifier = Modifier.size(26.dp)
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = amount,
+            fontFamily = DynaPuffFamily,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 14.sp,
+            color = OnCreamWell
+        )
+        Text(
+            text = label,
+            fontFamily = RubikFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 11.sp,
+            color = OnCreamWell.copy(alpha = 0.72f)
+        )
+    }
+}
+
+/**
+ * Matches stitch_jelly_saga_ui_ux_design/events_leaderboard/code.html:
+ * Gold Jelly Cup title + countdown pill, Dark Royal 1st Place Prize banner with amber trophy badge,
+ * and gold-bordered cream ranking rows!
+ */
+@Composable
+fun EventsLeaderboardScreen(
+    playerState: PlayerState,
+    nowMs: Long,
+    onPlayCurrentLevel: () -> Unit
+) {
+    val seasonDurationMs = 3L * 24L * 60L * 60L * 1000L
+    val startMs = if (playerState.leaderboardSeasonStartMs > 0L) playerState.leaderboardSeasonStartMs else nowMs
+    val elapsedMs = (nowMs - startMs).coerceAtLeast(0L) % seasonDurationMs
+    val remainingMs = (seasonDurationMs - elapsedMs).coerceAtLeast(0L)
+    val driftTicks = (elapsedMs / 90_000L).toInt()
+
+    val entries = remember(playerState.totalTrophies, playerState.playerName, playerState.avatarId, driftTicks) {
+        val rivals = listOf(
+            Triple("SugarQueen", 3, 210 + driftTicks * 2),
+            Triple("MintyPop", 4, 185 + (driftTicks * 3) / 2),
+            Triple("BerryBlast", 6, 160 + driftTicks),
+            Triple("LemonDrop", 0, 135 + driftTicks),
+            Triple("GummyKing", 2, 115 + (driftTicks * 2) / 3),
+            Triple("StarrySwirl", 9, 95 + driftTicks / 2),
+            Triple("FrostPanda", 1, 80 + driftTicks / 2),
+            Triple("CandyFox", 7, 65 + driftTicks / 3),
+            Triple("JuicyFrog", 5, 50 + driftTicks / 3),
+            Triple("PlumKoala", 11, 35),
+            Triple("ChillyPenguin", 8, 20),
+            Triple("SunnyChick", 10, 10)
+        )
+        val combined = rivals.map { (name, av, score) ->
+            LeaderboardEntry(0, name, av, score, isPlayer = false)
+        } + LeaderboardEntry(
+            rank = 0,
+            name = playerState.playerName,
+            avatarId = playerState.avatarId,
+            trophies = playerState.totalTrophies,
+            isPlayer = true
+        )
+        combined.sortedByDescending { it.trophies }.mapIndexed { idx, item ->
+            item.copy(rank = idx + 1)
+        }
+    }
+
+    val playerRank = entries.firstOrNull { it.isPlayer }?.rank ?: entries.size
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        // 1. Header Row: Jelly Cup (Gold) + Countdown Pill
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                StrokedText(
+                    text = "Jelly Cup",
+                    fontSize = 28.sp,
+                    color = GoldCoin,
+                    strokeWidthPx = 6f,
+                    textAlign = TextAlign.Start
+                )
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = RoyalBackdrop,
+                    border = BorderStroke(2.dp, CreamWell),
+                    shadowElevation = 4.dp
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Timer,
+                            contentDescription = null,
+                            tint = GoldCoin,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = formatDaysHoursMins(remainingMs),
+                            fontFamily = SourceCodeProFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+        }
+
+        // 2. Event Prize Banner (matches Stitch RoyalDeep card with 4.dp CreamWell border + amber trophy badge!)
+        item {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = RoyalDeep,
+                border = BorderStroke(3.5.dp, CreamWell),
+                shadowElevation = 10.dp
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            StrokedText(
+                                text = "1st Place Prize",
+                                fontSize = 20.sp,
+                                color = GoldCoin,
+                                strokeWidthPx = 4.5f,
+                                textAlign = TextAlign.Start
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = "Clear levels to earn Jelly Trophies!",
+                                fontFamily = RubikFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.sp,
+                                color = CreamWell.copy(alpha = 0.9f)
+                            )
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        // Glossy Amber Trophy Prize Badge
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = CandyAmberTop,
+                            border = BorderStroke(2.5.dp, CreamWell),
+                            shadowElevation = 6.dp
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.EmojiEvents,
+                                    contentDescription = "Grand Prize",
+                                    tint = OnCandyAmber,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = "5,000",
+                                    fontFamily = DynaPuffFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 18.sp,
+                                    color = OnCandyAmber
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+
+                    GlossyButton(
+                        text = "Play for Trophies (You: #$playerRank)",
+                        onClick = onPlayCurrentLevel,
+                        style = CandyStyle.GREEN,
+                        icon = Icons.Rounded.PlayArrow,
+                        fontSize = 14.sp,
+                        testTag = "events_play_button",
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
+
+        // 3. Leaderboard Rankings Rows (Cream cards, 4.dp GoldCoin border on #1 & Player!)
+        items(entries, key = { "${it.rank}_${it.name}_${it.isPlayer}" }) { entry ->
+            val highlight = entry.isPlayer
+            val isFirst = entry.rank == 1
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = if (highlight) Color(0xFFFFF8DC) else CreamWell,
+                border = BorderStroke(
+                    width = if (isFirst || highlight) 3.5.dp else 2.dp,
+                    color = when {
+                        highlight -> CandyAmber
+                        isFirst -> GoldCoin
+                        else -> RoyalRim.copy(alpha = 0.7f)
+                    }
+                ),
+                shadowElevation = if (isFirst || highlight) 6.dp else 2.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Glossy Circular Rank Badge
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(
+                                when (entry.rank) {
+                                    1 -> GoldCoin
+                                    2 -> Color(0xFFCBD5E1)
+                                    3 -> Color(0xFFD97706)
+                                    else -> PrimaryAmethyst.copy(alpha = 0.14f)
+                                }
+                            )
+                            .border(
+                                width = if (entry.rank <= 3) 2.dp else 1.dp,
+                                color = if (entry.rank <= 3) RoyalRim else Color(0xFFDAD0EB),
+                                shape = CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "${entry.rank}",
+                            fontFamily = DynaPuffFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 15.sp,
+                            color = if (entry.rank <= 3) RoyalDeep else OnCreamWell
+                        )
+                    }
+
+                    Spacer(Modifier.width(10.dp))
+
+                    CandyAvatar(
+                        avatarId = entry.avatarId,
+                        size = 42.dp,
+                        borderColor = if (isFirst || highlight) GoldCoin else RoyalRim
+                    )
+
+                    Spacer(Modifier.width(10.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (entry.isPlayer) "${entry.name} (You)" else entry.name,
+                            fontFamily = DynaPuffFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            color = OnCreamWell
+                        )
+                        if (entry.isPlayer && playerState.isUnder13) {
+                            Text(
+                                text = "Kid-Safe Display Name",
+                                fontFamily = RubikFamily,
+                                fontSize = 11.sp,
+                                color = CandyGreen
+                            )
+                        }
+                    }
+
+                    // Trophy Pill
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = if (isFirst) CandyAmberTop.copy(alpha = 0.3f) else PrimaryAmethyst.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, if (isFirst) GoldCoin else RoyalRim.copy(alpha = 0.25f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.EmojiEvents,
+                                contentDescription = "Trophies",
+                                tint = Color(0xFFB86200),
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = "${entry.trophies}",
+                                fontFamily = SourceCodeProFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 14.sp,
+                                color = OnCreamWell
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun formatDaysHoursMins(ms: Long): String {
+    val totalMin = (ms / 60_000L).coerceAtLeast(0L)
+    val days = totalMin / (24L * 60L)
+    val hours = (totalMin % (24L * 60L)) / 60L
+    val mins = totalMin % 60L
+    return "${days}d ${hours}h ${mins}m"
+}
