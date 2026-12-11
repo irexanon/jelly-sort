@@ -60,6 +60,7 @@ import com.example.ui.screens.StarterPackModal
 import com.example.ui.screens.UpdateConnectionGateModal
 import com.example.ui.theme.GoldCoin
 import com.example.ui.theme.JellySortTheme
+import com.example.ui.theme.ProvideAdaptiveSpec
 import com.example.ui.theme.RoyalDeep
 import com.example.ui.theme.RubikFamily
 import com.example.viewmodel.GameViewModel
@@ -105,7 +106,8 @@ fun JellySortApp(vm: GameViewModel = viewModel()) {
     }
 
     JellySortTheme(reducedMotion = effectiveReducedMotion) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        ProvideAdaptiveSpec {
+            Box(modifier = Modifier.fillMaxSize()) {
             // Primary Screen Layer
             when (destination) {
                 RootDestination.SPLASH -> {
@@ -160,7 +162,10 @@ fun JellySortApp(vm: GameViewModel = viewModel()) {
                             onColumnTap = vm::onColumnTapped,
                             onJellyTap = vm::onJellyTapped,
                             onTrayTap = vm::onTraySlotTapped,
-                            onBoosterTap = vm::onBoosterTapped
+                            onBoosterTap = vm::onBoosterTapped,
+                            onDirectColumnPour = vm::onDirectColumnPour,
+                            onDirectColumnToTray = vm::onDirectColumnToTray,
+                            onDirectTrayToColumn = vm::onDirectTrayToColumn
                         )
                     }
                 }
@@ -393,6 +398,7 @@ fun JellySortApp(vm: GameViewModel = viewModel()) {
                     )
                 }
             }
+        }
         }
     }
 }

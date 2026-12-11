@@ -20,13 +20,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoFixHigh
@@ -41,7 +41,6 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.MonetizationOn
-import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Shuffle
@@ -72,6 +71,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -98,6 +98,7 @@ import com.example.ui.theme.CandyRed
 import com.example.ui.theme.CreamWell
 import com.example.ui.theme.DynaPuffFamily
 import com.example.ui.theme.GoldCoin
+import com.example.ui.theme.LocalAdaptiveSpec
 import com.example.ui.theme.OnCandyAmber
 import com.example.ui.theme.OnCreamWell
 import com.example.ui.theme.PrimaryAmethyst
@@ -126,11 +127,6 @@ private val DailySchedule = listOf(
     DailyDayReward(7, "2,500 Coins + 1hr ∞ Lives", "Day 7 Grand Chest", Icons.Rounded.CardGiftcard, GoldCoin)
 )
 
-/**
- * Matches stitch_jelly_saga_ui_ux_design/daily_rewards/code.html:
- * Gold "Daily Bonus" title, direct 3x2 glossy day cards on the purple body,
- * dark royal Day 7 Grand Chest with gold border, and glossy green Claim button!
- */
 @Composable
 fun DailyRewardsModal(
     streak: Int,
@@ -138,18 +134,18 @@ fun DailyRewardsModal(
     onClaim: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val activeDay = (streak % 7) + 1 // 1..7
+    val adaptive = LocalAdaptiveSpec.current
+    val activeDay = (streak % 7) + 1
 
     CandyModalShell(
         title = "Daily Bonus",
         titleColor = GoldCoin,
         onDismiss = onDismiss
     ) {
-        // Direct 3x2 grid on the modal body (no extra outer cream box!)
         for (rowIdx in 0..1) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(if (adaptive.isNarrowPhone) 6.dp else 8.dp)
             ) {
                 for (colIdx in 0..2) {
                     val item = DailySchedule[rowIdx * 3 + colIdx]
@@ -178,7 +174,7 @@ fun DailyRewardsModal(
                                 text = "Day ${item.day}",
                                 fontFamily = RubikFamily,
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 11.sp,
+                                fontSize = if (adaptive.isNarrowPhone) 10.sp else 11.sp,
                                 color = if (isToday) OnCandyAmber else OnCreamWell.copy(alpha = 0.7f)
                             )
                             Spacer(Modifier.height(4.dp))
@@ -187,14 +183,14 @@ fun DailyRewardsModal(
                                     imageVector = Icons.Rounded.CheckCircle,
                                     contentDescription = "Claimed",
                                     tint = CandyGreen,
-                                    modifier = Modifier.size(28.dp)
+                                    modifier = Modifier.size(if (adaptive.isNarrowPhone) 24.dp else 28.dp)
                                 )
                             } else {
                                 Icon(
                                     imageVector = item.icon,
                                     contentDescription = item.sub,
                                     tint = if (isToday) OnCandyAmber else item.iconTint,
-                                    modifier = Modifier.size(26.dp)
+                                    modifier = Modifier.size(if (adaptive.isNarrowPhone) 22.dp else 26.dp)
                                 )
                             }
                             Spacer(Modifier.height(3.dp))
@@ -202,10 +198,11 @@ fun DailyRewardsModal(
                                 text = if (isClaimed) "Done" else "${item.label} ${item.sub}",
                                 fontFamily = DynaPuffFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 11.sp,
+                                fontSize = if (adaptive.isNarrowPhone) 10.sp else 11.sp,
                                 color = if (isToday) OnCandyAmber else OnCreamWell,
                                 textAlign = TextAlign.Center,
-                                maxLines = 1
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -214,7 +211,6 @@ fun DailyRewardsModal(
             Spacer(Modifier.height(8.dp))
         }
 
-        // Day 7 Grand Chest (Dark Royal card with Gold border — matches Stitch exact design!)
         val day7 = DailySchedule[6]
         val isDay7Today = claimableToday && activeDay == 7
         Surface(
@@ -232,7 +228,7 @@ fun DailyRewardsModal(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(54.dp)
+                        .size(if (adaptive.isNarrowPhone) 46.dp else 54.dp)
                         .clip(RoundedCornerShape(16.dp))
                         .background(Brush.verticalGradient(listOf(CandyAmberTop, CandyAmber)))
                         .border(2.dp, CreamWell, RoundedCornerShape(16.dp)),
@@ -242,14 +238,14 @@ fun DailyRewardsModal(
                         imageVector = Icons.Rounded.CardGiftcard,
                         contentDescription = "Day 7 Grand Chest",
                         tint = OnCandyAmber,
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.size(if (adaptive.isNarrowPhone) 26.dp else 32.dp)
                     )
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     StrokedText(
                         text = day7.sub,
-                        fontSize = 17.sp,
+                        fontSize = if (adaptive.isNarrowPhone) 15.sp else 17.sp,
                         color = GoldCoin,
                         strokeWidthPx = 4f,
                         textAlign = TextAlign.Start
@@ -272,24 +268,20 @@ fun DailyRewardsModal(
             onClick = onClaim,
             enabled = claimableToday,
             style = CandyStyle.GREEN,
-            fontSize = 19.sp,
+            fontSize = if (adaptive.isNarrowPhone) 17.sp else 19.sp,
             testTag = "daily_claim_button",
             modifier = Modifier.fillMaxWidth()
         )
     }
 }
 
-/**
- * Matches stitch_jelly_saga_ui_ux_design/piggy_bank/code.html:
- * Large 180.dp gold-bordered piggy bank illustration directly on purple body,
- * cream progress well below, "Fills as you play" stroked caption, glossy amber Break button!
- */
 @Composable
 fun PiggyBankModal(
     savedCoins: Int,
     onBreakPiggy: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val adaptive = LocalAdaptiveSpec.current
     val canBreak = savedCoins >= PlayerState.PIGGY_BANK_MIN_BREAK
     val progress = (savedCoins.toFloat() / PlayerState.PIGGY_BANK_CAPACITY.toFloat()).coerceIn(0f, 1f)
 
@@ -299,7 +291,7 @@ fun PiggyBankModal(
     ) {
         Box(
             modifier = Modifier
-                .size(180.dp)
+                .size(adaptive.heroIllustrationSize)
                 .shadow(16.dp, RoundedCornerShape(26.dp))
                 .clip(RoundedCornerShape(26.dp))
                 .border(3.5.dp, GoldCoin, RoundedCornerShape(26.dp))
@@ -314,7 +306,6 @@ fun PiggyBankModal(
 
         Spacer(Modifier.height(14.dp))
 
-        // Cream Well Progress Bar Card
         CreamWellCard(padding = PaddingValues(14.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -384,18 +375,13 @@ fun PiggyBankModal(
             onClick = if (canBreak) onBreakPiggy else onDismiss,
             style = if (canBreak) CandyStyle.AMBER else CandyStyle.BLUE,
             icon = Icons.Rounded.Savings,
-            fontSize = 18.sp,
+            fontSize = if (adaptive.isNarrowPhone) 16.sp else 18.sp,
             testTag = "piggy_break_button",
             modifier = Modifier.fillMaxWidth()
         )
     }
 }
 
-/**
- * Matches stitch_jelly_saga_ui_ux_design/starter_pack/code.html:
- * "Limited Time Offer" amber badge above "Welcome Gift", dark countdown pill,
- * 3-column visual item grid inside Cream Well, big glossy green Claim button!
- */
 @Composable
 fun StarterPackModal(
     expiresMs: Long,
@@ -403,6 +389,7 @@ fun StarterPackModal(
     onBuyStarterPack: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val adaptive = LocalAdaptiveSpec.current
     val remainingMs = (expiresMs - nowMs).coerceAtLeast(0L)
     val hrs = remainingMs / 3_600_000L
     val mins = (remainingMs % 3_600_000L) / 60_000L
@@ -413,7 +400,6 @@ fun StarterPackModal(
         headerBadge = "Limited Time Offer",
         onDismiss = onDismiss
     ) {
-        // Dark Royal Countdown Pill
         Surface(
             shape = RoundedCornerShape(50),
             color = RoyalDeep,
@@ -442,11 +428,10 @@ fun StarterPackModal(
 
         Spacer(Modifier.height(12.dp))
 
-        // Cream Well with 3-Column Visual Bundle Grid
         CreamWellCard(padding = PaddingValues(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(if (adaptive.isNarrowPhone) 6.dp else 8.dp)
             ) {
                 StarterItemTile(Icons.Rounded.MonetizationOn, "1,000", "Coins", Color(0xFFB86200), Modifier.weight(1f))
                 StarterItemTile(Icons.Rounded.AutoAwesome, "x3 Each", "Boosters", PrimaryAmethyst, Modifier.weight(1f))
@@ -460,7 +445,7 @@ fun StarterPackModal(
             text = "Claim for $1.99",
             onClick = onBuyStarterPack,
             style = CandyStyle.GREEN,
-            fontSize = 19.sp,
+            fontSize = if (adaptive.isNarrowPhone) 17.sp else 19.sp,
             testTag = "starter_pack_buy_button",
             modifier = Modifier.fillMaxWidth()
         )
@@ -501,7 +486,8 @@ private fun StarterItemTile(
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 14.sp,
                 color = OnCreamWell,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = label,
@@ -509,17 +495,13 @@ private fun StarterItemTile(
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 11.sp,
                 color = OnCreamWell.copy(alpha = 0.72f),
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
 }
 
-/**
- * Matches stitch_jelly_saga_ui_ux_design/profile_avatars/code.html:
- * Clean Profile header + red X, cream name input row with active avatar & green edit badge,
- * square rounded avatar grid with green border & check badge, compact stats & Save button!
- */
 @Composable
 fun ProfileAvatarsModal(
     playerState: PlayerState,
@@ -527,6 +509,7 @@ fun ProfileAvatarsModal(
     onSaveProfile: (name: String, avatarId: Int) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val adaptive = LocalAdaptiveSpec.current
     var draftName by remember(playerState.playerName) { mutableStateOf(playerState.playerName) }
     var draftAvatar by remember(playerState.avatarId) { mutableIntStateOf(playerState.avatarId) }
     val totalStars = remember(levelRecords) { levelRecords.values.sumOf { it.stars } }
@@ -537,12 +520,9 @@ fun ProfileAvatarsModal(
         onDismiss = onDismiss
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Stitch-Exact Cream Name Input Row
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
@@ -557,7 +537,7 @@ fun ProfileAvatarsModal(
                 ) {
                     CandyAvatar(
                         avatarId = draftAvatar,
-                        size = 48.dp,
+                        size = if (adaptive.isNarrowPhone) 42.dp else 48.dp,
                         borderColor = CandyGreen,
                         borderWidth = 2.5.dp
                     )
@@ -569,7 +549,9 @@ fun ProfileAvatarsModal(
                                 fontFamily = DynaPuffFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 17.sp,
-                                color = OnCreamWell
+                                color = OnCreamWell,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = "Kid-Safe Name (Under 13)",
@@ -613,7 +595,6 @@ fun ProfileAvatarsModal(
 
             Spacer(Modifier.height(10.dp))
 
-            // Compact Stats Bar
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -625,60 +606,66 @@ fun ProfileAvatarsModal(
 
             Spacer(Modifier.height(12.dp))
 
-            // 4x3 Square Glossy Avatar Grid (matches Stitch square tiles + green check badge!)
-            for (row in 0..2) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    for (col in 0..3) {
-                        val meta = CandyAvatars[row * 4 + col]
-                        val selected = draftAvatar == meta.id
-                        val shape = RoundedCornerShape(16.dp)
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .aspectRatio(1f)
-                                .testTag("avatar_option_${meta.id}")
-                                .clip(shape)
-                                .background(Brush.verticalGradient(listOf(meta.bgTop, meta.bgBottom)))
-                                .border(
-                                    width = if (selected) 3.5.dp else 2.dp,
-                                    color = if (selected) CandyGreenTop else CreamWell,
-                                    shape = shape
-                                )
-                                .clickable { draftAvatar = meta.id },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CandyAvatar(
-                                avatarId = meta.id,
-                                size = 50.dp,
-                                borderColor = Color.Transparent,
-                                borderWidth = 0.dp
-                            )
-                            if (selected) {
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.BottomEnd)
-                                        .padding(4.dp)
-                                        .size(22.dp)
-                                        .clip(CircleShape)
-                                        .background(CandyGreen)
-                                        .border(1.5.dp, CreamWell, CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Check,
-                                        contentDescription = "Selected avatar",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(14.dp)
+            // 4x3 Avatar Grid bounded cleanly on wide tablet modals so tiles remain crisp
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 360.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                for (row in 0..2) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        for (col in 0..3) {
+                            val meta = CandyAvatars[row * 4 + col]
+                            val selected = draftAvatar == meta.id
+                            val shape = RoundedCornerShape(16.dp)
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .aspectRatio(1f)
+                                    .testTag("avatar_option_${meta.id}")
+                                    .clip(shape)
+                                    .background(Brush.verticalGradient(listOf(meta.bgTop, meta.bgBottom)))
+                                    .border(
+                                        width = if (selected) 3.5.dp else 2.dp,
+                                        color = if (selected) CandyGreenTop else CreamWell,
+                                        shape = shape
                                     )
+                                    .clickable { draftAvatar = meta.id },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CandyAvatar(
+                                    avatarId = meta.id,
+                                    size = if (adaptive.isNarrowPhone) 42.dp else 50.dp,
+                                    borderColor = Color.Transparent,
+                                    borderWidth = 0.dp
+                                )
+                                if (selected) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.BottomEnd)
+                                            .padding(4.dp)
+                                            .size(22.dp)
+                                            .clip(CircleShape)
+                                            .background(CandyGreen)
+                                            .border(1.5.dp, CreamWell, CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Check,
+                                            contentDescription = "Selected avatar",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
-                if (row < 2) Spacer(Modifier.height(8.dp))
             }
 
             Spacer(Modifier.height(14.dp))
@@ -690,7 +677,7 @@ fun ProfileAvatarsModal(
                     onSaveProfile(if (playerState.isUnder13) playerState.playerName else clean, draftAvatar)
                 },
                 style = CandyStyle.GREEN,
-                fontSize = 18.sp,
+                fontSize = if (adaptive.isNarrowPhone) 16.sp else 18.sp,
                 testTag = "profile_save_button",
                 modifier = Modifier.fillMaxWidth()
             )
@@ -715,14 +702,16 @@ private fun StatMiniBox(label: String, value: String, modifier: Modifier = Modif
                 fontFamily = DynaPuffFamily,
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 16.sp,
-                color = GoldCoin
+                color = GoldCoin,
+                maxLines = 1
             )
             Text(
                 text = label,
                 fontFamily = RubikFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 11.sp,
-                color = CreamWell.copy(alpha = 0.85f)
+                color = CreamWell.copy(alpha = 0.85f),
+                maxLines = 1
             )
         }
     }
@@ -797,61 +786,59 @@ fun FeatureUnlockModal(
     }
 }
 
-/**
- * Matches stitch_jelly_saga_ui_ux_design/rate_us/code.html:
- * Floating green "Level Cleared!" pill above modal, stroked subtitle on purple body,
- * 5 chunky glossy square amber star buttons inside Cream Well, 2-column Not now / Rate footer!
- */
 @Composable
 fun RateUsModal(
     onSubmitRating: (stars: Int) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val adaptive = LocalAdaptiveSpec.current
     var selectedStars by remember { mutableIntStateOf(5) }
 
     CandyModalShell(
         title = "Rate Us",
         onDismiss = onDismiss,
         showCloseButton = false,
-        topFloatingContent = {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .padding(top = 18.dp),
-                contentAlignment = Alignment.TopCenter
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = CandyGreen,
-                    border = BorderStroke(2.5.dp, CreamWell),
-                    shadowElevation = 8.dp
+        topFloatingContent = if (!adaptive.isShortHeight) {
+            {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .padding(top = 18.dp),
+                    contentAlignment = Alignment.TopCenter
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = CandyGreen,
+                        border = BorderStroke(2.5.dp, CreamWell),
+                        shadowElevation = 8.dp
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.EmojiEvents,
-                            contentDescription = null,
-                            tint = GoldCoin,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        StrokedText(
-                            text = "Level Cleared!",
-                            fontSize = 15.sp,
-                            color = Color.White,
-                            strokeWidthPx = 4f
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.EmojiEvents,
+                                contentDescription = null,
+                                tint = GoldCoin,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            StrokedText(
+                                text = "Level Cleared!",
+                                fontSize = 15.sp,
+                                color = Color.White,
+                                strokeWidthPx = 4f
+                            )
+                        }
                     }
                 }
             }
-        }
+        } else null
     ) {
         StrokedText(
             text = "Enjoying Jelly Sort? Tap the jelly stars!",
-            fontSize = 15.sp,
+            fontSize = if (adaptive.isNarrowPhone) 13.sp else 15.sp,
             color = Color.White,
             strokeWidthPx = 4f,
             fontFamily = RubikFamily,
@@ -860,11 +847,13 @@ fun RateUsModal(
 
         Spacer(Modifier.height(12.dp))
 
-        // Cream Well with 5 Chunky Glossy Square Amber Star Buttons
-        CreamWellCard(padding = PaddingValues(vertical = 16.dp, horizontal = 10.dp)) {
+        CreamWellCard(padding = PaddingValues(vertical = 14.dp, horizontal = 10.dp)) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 360.dp)
+                    .align(Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.spacedBy(if (adaptive.isNarrowPhone) 5.dp else 8.dp)
             ) {
                 for (star in 1..5) {
                     val active = star <= selectedStars
@@ -892,7 +881,7 @@ fun RateUsModal(
                             imageVector = Icons.Rounded.Star,
                             contentDescription = "Rate $star stars",
                             tint = if (active) Color.White else Color(0xFFBDB1CF),
-                            modifier = Modifier.size(30.dp)
+                            modifier = Modifier.size(if (adaptive.isNarrowPhone) 24.dp else 30.dp)
                         )
                     }
                 }
@@ -901,7 +890,6 @@ fun RateUsModal(
 
         Spacer(Modifier.height(16.dp))
 
-        // 2-Column Stitch Footer: Not now (Blue) | Rate (Green)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -910,7 +898,7 @@ fun RateUsModal(
                 text = "Not now",
                 onClick = onDismiss,
                 style = CandyStyle.BLUE,
-                fontSize = 16.sp,
+                fontSize = if (adaptive.isNarrowPhone) 14.sp else 16.sp,
                 testTag = "rate_later_button",
                 modifier = Modifier.weight(1f)
             )
@@ -918,7 +906,7 @@ fun RateUsModal(
                 text = "Rate",
                 onClick = { onSubmitRating(selectedStars) },
                 style = CandyStyle.GREEN,
-                fontSize = 17.sp,
+                fontSize = if (adaptive.isNarrowPhone) 15.sp else 17.sp,
                 testTag = "rate_submit_button",
                 modifier = Modifier.weight(1f)
             )
@@ -926,11 +914,6 @@ fun RateUsModal(
     }
 }
 
-/**
- * Matches stitch_jelly_saga_ui_ux_design/account_data_deletion/code.html:
- * Floating top Back + Status bar, Local Profile & Player ID cream card,
- * Action links cream card, expandable confirmation box, isolated glossy red Delete Account button!
- */
 @Composable
 fun AccountDataDeletionModal(
     playerState: PlayerState,
@@ -939,69 +922,74 @@ fun AccountDataDeletionModal(
     onConfirmDeleteAll: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val adaptive = LocalAdaptiveSpec.current
     var confirmStep by remember { mutableStateOf(false) }
 
     CandyModalShell(
         title = "Account & Data",
         onDismiss = onDismiss,
         showCloseButton = false,
-        topFloatingContent = {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(top = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                GlossyCircleButton(
-                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Back to Settings",
-                    onClick = onDismiss,
-                    style = CandyStyle.BLUE,
-                    size = 44.dp,
-                    iconSize = 22.dp
-                )
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = RoyalBackdrop,
-                    border = BorderStroke(2.dp, RoyalRim),
-                    shadowElevation = 4.dp
+        topFloatingContent = if (!adaptive.isVeryShortHeight) {
+            {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    GlossyCircleButton(
+                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "Back to Settings",
+                        onClick = onDismiss,
+                        style = CandyStyle.BLUE,
+                        size = 44.dp,
+                        iconSize = 22.dp
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = RoyalBackdrop,
+                        border = BorderStroke(2.dp, RoyalRim),
+                        shadowElevation = 4.dp
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.CloudDone,
-                            contentDescription = null,
-                            tint = CandyGreenTop,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            text = "Local Save Ready",
-                            fontFamily = RubikFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 11.sp,
-                            color = Color.White
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.CloudDone,
+                                contentDescription = null,
+                                tint = CandyGreenTop,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = "Local Save Ready",
+                                fontFamily = RubikFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp,
+                                color = Color.White
+                            )
+                        }
                     }
                 }
             }
-        }
+        } else null
     ) {
-        // Card 1: Local Player Profile & ID
         CreamWellCard(padding = PaddingValues(14.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Box(
                         modifier = Modifier
-                            .size(46.dp)
+                            .size(44.dp)
                             .clip(CircleShape)
                             .background(CandyGreen)
                             .border(2.dp, RoyalRim, CircleShape),
@@ -1011,27 +999,32 @@ fun AccountDataDeletionModal(
                             imageVector = Icons.Rounded.SportsEsports,
                             contentDescription = null,
                             tint = Color.White,
-                            modifier = Modifier.size(26.dp)
+                            modifier = Modifier.size(24.dp)
                         )
                     }
                     Spacer(Modifier.width(10.dp))
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Local Profile",
                             fontFamily = DynaPuffFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp,
-                            color = OnCreamWell
+                            color = OnCreamWell,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = "Player: ${playerState.playerName}",
                             fontFamily = RubikFamily,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 12.sp,
-                            color = CandyGreen
+                            color = CandyGreen,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
+                Spacer(Modifier.width(8.dp))
                 Text(
                     text = "Lv.${playerState.highestUnlockedLevel}",
                     fontFamily = SourceCodeProFamily,
@@ -1068,7 +1061,6 @@ fun AccountDataDeletionModal(
 
         Spacer(Modifier.height(10.dp))
 
-        // Card 2: Ad & Privacy Settings + Restore Purchases
         CreamWellCard(padding = PaddingValues(10.dp)) {
             AccountActionRow(
                 label = "Ad & Privacy Settings",
@@ -1079,7 +1071,7 @@ fun AccountDataDeletionModal(
             Spacer(Modifier.height(8.dp))
             AccountActionRow(
                 label = "Restore Purchases",
-                icon = Icons.Rounded.ReceiptLong,
+                icon = Icons.AutoMirrored.Rounded.ReceiptLong,
                 onClick = onRestorePurchases,
                 testTag = "account_restore_button"
             )
@@ -1129,7 +1121,6 @@ fun AccountDataDeletionModal(
 
         Spacer(Modifier.height(14.dp))
 
-        // Isolated Destructive Footer Action
         GlossyButton(
             text = "Delete Account",
             onClick = { confirmStep = true },
@@ -1170,8 +1161,12 @@ private fun AccountActionRow(
                 fontFamily = DynaPuffFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp,
-                color = OnCreamWell
+                color = OnCreamWell,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
+            Spacer(Modifier.width(8.dp))
             Icon(
                 imageVector = icon,
                 contentDescription = null,
@@ -1306,8 +1301,7 @@ fun LegalInfoModal(
                 text = body,
                 fontFamily = RubikFamily,
                 fontSize = 13.sp,
-                color = OnCreamWell,
-                modifier = Modifier.verticalScroll(rememberScrollState())
+                color = OnCreamWell
             )
         }
         Spacer(Modifier.height(14.dp))
@@ -1338,9 +1332,7 @@ fun DevPanelModal(
         onDismiss = onDismiss
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

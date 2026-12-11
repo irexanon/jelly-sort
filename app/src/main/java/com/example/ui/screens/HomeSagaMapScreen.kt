@@ -12,10 +12,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -65,6 +68,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -83,13 +88,12 @@ import com.example.ui.theme.CandyBlue
 import com.example.ui.theme.CandyBlueTop
 import com.example.ui.theme.CandyGreen
 import com.example.ui.theme.CandyGreenTop
-import com.example.ui.theme.CandyPink
-import com.example.ui.theme.CandyPinkTop
 import com.example.ui.theme.CandyRed
 import com.example.ui.theme.CandyRedTop
 import com.example.ui.theme.CreamWell
 import com.example.ui.theme.DynaPuffFamily
 import com.example.ui.theme.GoldCoin
+import com.example.ui.theme.LocalAdaptiveSpec
 import com.example.ui.theme.LocalReducedMotion
 import com.example.ui.theme.PrimaryAmethyst
 import com.example.ui.theme.PrimaryContainerAmethyst
@@ -121,66 +125,110 @@ fun MainShellScreen(
     onPurchaseProBundle: () -> Unit,
     onPurchaseCoinPack: (coins: Int, priceLabel: String) -> Unit
 ) {
+    val adaptive = LocalAdaptiveSpec.current
+
     Box(modifier = Modifier.fillMaxSize()) {
         CandyMeadowBackground(darkenAlpha = if (activeTab == AppTab.HOME) 0.18f else 0.36f)
 
-        Column(modifier = Modifier.fillMaxSize()) {
-            // Shared Royal Top HUD
-            HomeTopHud(
-                playerState = playerState,
-                nowMs = nowMs,
-                onOpenProfile = onOpenProfile,
-                onOpenLives = onOpenLives,
-                onOpenShop = { onSelectTab(AppTab.SHOP) },
-                onOpenSettings = onOpenSettings
-            )
+        val tabContent: @Composable () -> Unit = {
+            when (activeTab) {
+                AppTab.HOME -> {
+                    SagaMapContent(
+                        playerState = playerState,
+                        levelRecords = levelRecords,
+                        nowMs = nowMs,
+                        isDailyClaimable = isDailyClaimable,
+                        isStarterPackActive = isStarterPackActive,
+                        onLevelNodeClick = onLevelNodeClick,
+                        onOpenDaily = onOpenDaily,
+                        onOpenPiggy = onOpenPiggy,
+                        onOpenStarterPack = onOpenStarterPack,
+                        onOpenShop = { onSelectTab(AppTab.SHOP) }
+                    )
+                }
+                AppTab.SHOP -> {
+                    ShopBundlesScreen(
+                        playerState = playerState,
+                        isStarterPackActive = isStarterPackActive,
+                        onOpenStarterPack = onOpenStarterPack,
+                        onOpenPowerUpShop = onOpenPowerUpShop,
+                        onPurchaseRemoveAds = onPurchaseRemoveAds,
+                        onPurchaseBasicBundle = onPurchaseBasicBundle,
+                        onPurchaseProBundle = onPurchaseProBundle,
+                        onPurchaseCoinPack = onPurchaseCoinPack
+                    )
+                }
+                AppTab.EVENTS -> {
+                    EventsLeaderboardScreen(
+                        playerState = playerState,
+                        nowMs = nowMs,
+                        onPlayCurrentLevel = {
+                            onLevelNodeClick(playerState.highestUnlockedLevel.coerceAtMost(PlayerState.TOTAL_LEVELS))
+                        }
+                    )
+                }
+            }
+        }
 
-            // Active tab body
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                when (activeTab) {
-                    AppTab.HOME -> {
-                        SagaMapContent(
-                            playerState = playerState,
-                            levelRecords = levelRecords,
-                            nowMs = nowMs,
-                            isDailyClaimable = isDailyClaimable,
-                            isStarterPackActive = isStarterPackActive,
-                            onLevelNodeClick = onLevelNodeClick,
-                            onOpenDaily = onOpenDaily,
-                            onOpenPiggy = onOpenPiggy,
-                            onOpenStarterPack = onOpenStarterPack,
-                            onOpenShop = { onSelectTab(AppTab.SHOP) }
-                        )
-                    }
-                    AppTab.SHOP -> {
-                        ShopBundlesScreen(
-                            playerState = playerState,
-                            isStarterPackActive = isStarterPackActive,
-                            onOpenStarterPack = onOpenStarterPack,
-                            onOpenPowerUpShop = onOpenPowerUpShop,
-                            onPurchaseRemoveAds = onPurchaseRemoveAds,
-                            onPurchaseBasicBundle = onPurchaseBasicBundle,
-                            onPurchaseProBundle = onPurchaseProBundle,
-                            onPurchaseCoinPack = onPurchaseCoinPack
-                        )
-                    }
-                    AppTab.EVENTS -> {
-                        EventsLeaderboardScreen(
-                            playerState = playerState,
-                            nowMs = nowMs,
-                            onPlayCurrentLevel = {
-                                onLevelNodeClick(playerState.highestUnlockedLevel.coerceAtMost(PlayerState.TOTAL_LEVELS))
-                            }
-                        )
+        if (adaptive.useNavigationRail) {
+            Row(modifier = Modifier.fillMaxSize()) {
+                CandyNavigationRail(
+                    activeTab = activeTab,
+                    onSelectTab = onSelectTab
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    HomeTopHud(
+                        playerState = playerState,
+                        nowMs = nowMs,
+                        onOpenProfile = onOpenProfile,
+                        onOpenLives = onOpenLives,
+                        onOpenShop = { onSelectTab(AppTab.SHOP) },
+                        onOpenSettings = onOpenSettings,
+                        modifier = Modifier.widthIn(max = adaptive.contentMaxWidth)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                    ) {
+                        tabContent()
                     }
                 }
             }
+        } else {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                HomeTopHud(
+                    playerState = playerState,
+                    nowMs = nowMs,
+                    onOpenProfile = onOpenProfile,
+                    onOpenLives = onOpenLives,
+                    onOpenShop = { onSelectTab(AppTab.SHOP) },
+                    onOpenSettings = onOpenSettings,
+                    modifier = Modifier.widthIn(max = adaptive.contentMaxWidth)
+                )
 
-            // Bottom Navigation Bar (Shop, Home, Events)
-            CandyBottomNavBar(
-                activeTab = activeTab,
-                onSelectTab = onSelectTab
-            )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                ) {
+                    tabContent()
+                }
+
+                CandyBottomNavBar(
+                    activeTab = activeTab,
+                    onSelectTab = onSelectTab
+                )
+            }
         }
     }
 }
@@ -192,29 +240,37 @@ private fun HomeTopHud(
     onOpenProfile: () -> Unit,
     onOpenLives: () -> Unit,
     onOpenShop: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
+    val adaptive = LocalAdaptiveSpec.current
+    val isNarrow = adaptive.isNarrowPhone
+    val avatarSize = if (isNarrow) 42.dp else 48.dp
+    val settingsSize = if (isNarrow) 42.dp else 46.dp
+    val pillHPad = if (isNarrow) 6.dp else 8.dp
+    val plusBadgeSize = if (isNarrow) 19.dp else 22.dp
+
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = adaptive.screenHorizontalPadding, vertical = if (adaptive.isShortHeight) 5.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(if (isNarrow) 6.dp else 8.dp)
     ) {
         CandyAvatar(
             avatarId = playerState.avatarId,
-            size = 48.dp,
+            size = avatarSize,
             modifier = Modifier
                 .testTag("hud_profile_button")
                 .clickable(onClick = onOpenProfile)
         )
 
-        // Lives pill with isolated live countdown text
         LivesHudPill(
             playerState = playerState,
             nowMs = nowMs,
             onClick = onOpenLives,
+            isNarrow = isNarrow,
             modifier = Modifier.weight(1f)
         )
 
@@ -230,7 +286,7 @@ private fun HomeTopHud(
             border = BorderStroke(2.dp, RoyalRim)
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                modifier = Modifier.padding(horizontal = pillHPad, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -238,19 +294,19 @@ private fun HomeTopHud(
                     imageVector = Icons.Rounded.MonetizationOn,
                     contentDescription = "Coins",
                     tint = GoldCoin,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(if (isNarrow) 19.dp else 22.dp)
                 )
                 Text(
                     text = formatCompactNumber(playerState.coins),
                     fontFamily = SourceCodeProFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
+                    fontSize = if (isNarrow) 12.sp else 14.sp,
                     color = Color.White,
                     maxLines = 1
                 )
                 Box(
                     modifier = Modifier
-                        .size(22.dp)
+                        .size(plusBadgeSize)
                         .clip(CircleShape)
                         .background(CandyGreenTop),
                     contentAlignment = Alignment.Center
@@ -259,7 +315,7 @@ private fun HomeTopHud(
                         imageVector = Icons.Rounded.Add,
                         contentDescription = "Get more coins",
                         tint = RoyalDeep,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(if (isNarrow) 14.dp else 16.dp)
                     )
                 }
             }
@@ -270,8 +326,8 @@ private fun HomeTopHud(
             contentDescription = "Settings",
             onClick = onOpenSettings,
             style = CandyStyle.PURPLE,
-            size = 46.dp,
-            iconSize = 24.dp,
+            size = settingsSize,
+            iconSize = if (isNarrow) 21.dp else 24.dp,
             testTag = "hud_settings_button"
         )
     }
@@ -282,6 +338,7 @@ private fun LivesHudPill(
     playerState: PlayerState,
     nowMs: Long,
     onClick: () -> Unit,
+    isNarrow: Boolean,
     modifier: Modifier = Modifier
 ) {
     val hasInfinite = playerState.hasInfiniteLives(nowMs)
@@ -307,7 +364,7 @@ private fun LivesHudPill(
         border = BorderStroke(2.dp, if (hasInfinite) GoldCoin else RoyalRim)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = if (isNarrow) 6.dp else 8.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -316,13 +373,13 @@ private fun LivesHudPill(
                     imageVector = Icons.Rounded.Favorite,
                     contentDescription = "Lives",
                     tint = CandyRedTop,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(if (isNarrow) 21.dp else 24.dp)
                 )
                 Text(
                     text = if (hasInfinite) "∞" else "${playerState.lives}",
                     fontFamily = DynaPuffFamily,
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize = 11.sp,
+                    fontSize = if (isNarrow) 10.sp else 11.sp,
                     color = Color.White
                 )
             }
@@ -330,13 +387,13 @@ private fun LivesHudPill(
                 text = subText,
                 fontFamily = SourceCodeProFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 12.sp,
+                fontSize = if (isNarrow) 11.sp else 12.sp,
                 color = if (hasInfinite) GoldCoin else CreamWell,
                 maxLines = 1
             )
             Box(
                 modifier = Modifier
-                    .size(22.dp)
+                    .size(if (isNarrow) 19.dp else 22.dp)
                     .clip(CircleShape)
                     .background(CandyGreenTop),
                 contentAlignment = Alignment.Center
@@ -345,7 +402,7 @@ private fun LivesHudPill(
                     imageVector = Icons.Rounded.Add,
                     contentDescription = "Refill lives",
                     tint = RoyalDeep,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(if (isNarrow) 14.dp else 16.dp)
                 )
             }
         }
@@ -365,8 +422,8 @@ private fun SagaMapContent(
     onOpenStarterPack: () -> Unit,
     onOpenShop: () -> Unit
 ) {
+    val adaptive = LocalAdaptiveSpec.current
     val currentLevel = playerState.highestUnlockedLevel.coerceIn(1, PlayerState.TOTAL_LEVELS)
-    // Item 0 = "More levels soon!" banner, then levels 200 down to 1 so player climbs UP the saga trail!
     val listState = rememberLazyListState()
 
     LaunchedEffect(currentLevel) {
@@ -374,20 +431,24 @@ private fun SagaMapContent(
         listState.scrollToItem((targetIndex - 3).coerceAtLeast(0))
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val waveAmp = adaptive.sagaWaveAmplitude(maxWidth)
+        val compactBadges = adaptive.isNarrowPhone || adaptive.isShortHeight
+
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .testTag("saga_map_list"),
-            contentPadding = PaddingValues(top = 14.dp, bottom = 92.dp),
+            contentPadding = PaddingValues(top = 14.dp, bottom = if (adaptive.isShortHeight) 82.dp else 94.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             item(key = "more_levels_soon") {
                 Surface(
                     modifier = Modifier
                         .padding(horizontal = 24.dp, vertical = 14.dp)
-                        .fillMaxWidth(),
+                        .fillMaxWidth()
+                        .widthIn(max = 520.dp),
                     shape = RoundedCornerShape(24.dp),
                     color = PrimaryAmethyst.copy(alpha = 0.92f),
                     border = BorderStroke(3.dp, GoldCoin)
@@ -435,7 +496,7 @@ private fun SagaMapContent(
                 val isCurrent = levelNum == currentLevel
                 val isUnlocked = levelNum <= currentLevel
                 val isHard = levelNum % 10 == 0
-                val xOffsetDp = (sin(levelNum * 0.72) * 86.0).toFloat().dp
+                val xOffsetDp = (sin(levelNum * 0.72) * waveAmp.value).toFloat().dp
 
                 SagaLevelNodeRow(
                     level = levelNum,
@@ -454,14 +515,15 @@ private fun SagaMapContent(
         Column(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(start = 10.dp, top = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(start = if (adaptive.isNarrowPhone) 6.dp else 10.dp, top = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compactBadges) 6.dp else 10.dp)
         ) {
             FloatingMapBadge(
                 icon = Icons.Rounded.CalendarMonth,
                 label = "Daily",
                 style = CandyStyle.AMBER,
                 badgeText = if (isDailyClaimable) "!" else null,
+                compact = compactBadges,
                 testTag = "map_daily_button",
                 onClick = onOpenDaily
             )
@@ -470,6 +532,7 @@ private fun SagaMapContent(
                 label = "${playerState.piggyBankCoins}",
                 style = CandyStyle.PINK,
                 badgeText = if (playerState.piggyBankCoins >= PlayerState.PIGGY_BANK_MIN_BREAK) "★" else null,
+                compact = compactBadges,
                 testTag = "map_piggy_button",
                 onClick = onOpenPiggy
             )
@@ -479,8 +542,8 @@ private fun SagaMapContent(
         Column(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(end = 10.dp, top = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(end = if (adaptive.isNarrowPhone) 6.dp else 10.dp, top = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compactBadges) 6.dp else 10.dp)
         ) {
             if (isStarterPackActive) {
                 val remHrs = ((playerState.starterPackExpiresMs - nowMs).coerceAtLeast(0L) / 3_600_000L)
@@ -489,6 +552,7 @@ private fun SagaMapContent(
                     label = "${remHrs}h Deal",
                     style = CandyStyle.GREEN,
                     badgeText = "80%",
+                    compact = compactBadges,
                     testTag = "map_starter_pack_button",
                     onClick = onOpenStarterPack
                 )
@@ -499,6 +563,7 @@ private fun SagaMapContent(
                     label = "No Ads",
                     style = CandyStyle.RED,
                     badgeText = null,
+                    compact = compactBadges,
                     testTag = "map_no_ads_button",
                     onClick = onOpenShop
                 )
@@ -509,14 +574,15 @@ private fun SagaMapContent(
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(horizontal = 42.dp, vertical = 14.dp)
+                .padding(horizontal = 32.dp, vertical = if (adaptive.isShortHeight) 8.dp else 14.dp)
+                .widthIn(max = 360.dp)
         ) {
             GlossyButton(
                 text = "PLAY LEVEL $currentLevel",
                 onClick = { onLevelNodeClick(currentLevel) },
                 style = if (currentLevel % 10 == 0) CandyStyle.RED else CandyStyle.GREEN,
                 icon = Icons.Rounded.PlayArrow,
-                fontSize = 18.sp,
+                fontSize = if (adaptive.isNarrowPhone) 16.sp else 18.sp,
                 testTag = "map_play_current_button",
                 modifier = Modifier.fillMaxWidth()
             )
@@ -530,6 +596,7 @@ private fun FloatingMapBadge(
     label: String,
     style: CandyStyle,
     badgeText: String?,
+    compact: Boolean,
     testTag: String,
     onClick: () -> Unit
 ) {
@@ -544,8 +611,8 @@ private fun FloatingMapBadge(
             contentDescription = label,
             onClick = onClick,
             style = style,
-            size = 48.dp,
-            iconSize = 24.dp,
+            size = if (compact) 42.dp else 48.dp,
+            iconSize = if (compact) 20.dp else 24.dp,
             badgeText = badgeText,
             badgeColor = CandyRed
         )
@@ -559,8 +626,9 @@ private fun FloatingMapBadge(
                 text = label,
                 fontFamily = RubikFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 10.sp,
+                fontSize = if (compact) 9.sp else 10.sp,
                 color = CreamWell,
+                maxLines = 1,
                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
             )
         }
@@ -570,7 +638,7 @@ private fun FloatingMapBadge(
 @Composable
 private fun SagaLevelNodeRow(
     level: Int,
-    xOffset: androidx.compose.ui.unit.Dp,
+    xOffset: Dp,
     stars: Int,
     isCurrent: Boolean,
     isUnlocked: Boolean,
@@ -612,7 +680,6 @@ private fun SagaLevelNodeRow(
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Stepping path dots leading down to previous node
         Row(
             modifier = Modifier.offset(x = xOffset),
             verticalAlignment = Alignment.CenterVertically
@@ -679,7 +746,6 @@ private fun SagaLevelNodeRow(
                     }
                 }
 
-                // Star display under completed or unlocked nodes
                 if (stars > 0) {
                     Row(
                         modifier = Modifier.padding(top = 3.dp),
@@ -711,7 +777,6 @@ private fun SagaLevelNodeRow(
             }
         }
 
-        // Connector dot
         if (level > 1) {
             Box(
                 modifier = Modifier
@@ -727,10 +792,80 @@ private fun SagaLevelNodeRow(
 }
 
 @Composable
+private fun CandyNavigationRail(
+    activeTab: AppTab,
+    onSelectTab: (AppTab) -> Unit
+) {
+    Surface(
+        color = RoyalDeep,
+        border = BorderStroke(2.dp, RoyalRim),
+        shape = RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp),
+        shadowElevation = 12.dp,
+        modifier = Modifier.fillMaxHeight()
+    ) {
+        Column(
+            modifier = Modifier
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 10.dp, vertical = 18.dp)
+                .width(84.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            val items = listOf(
+                Triple(AppTab.HOME, "Home", Icons.Rounded.Home),
+                Triple(AppTab.SHOP, "Shop", Icons.Rounded.ShoppingBag),
+                Triple(AppTab.EVENTS, "Events", Icons.Rounded.EmojiEvents)
+            )
+            items.forEach { (tab, label, icon) ->
+                val selected = activeTab == tab
+                val shape = RoundedCornerShape(18.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("nav_tab_${tab.name.lowercase()}")
+                        .clip(shape)
+                        .background(
+                            if (selected) {
+                                Brush.verticalGradient(listOf(PrimaryContainerAmethyst, PrimaryAmethyst))
+                            } else {
+                                Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
+                            }
+                        )
+                        .then(if (selected) Modifier.border(2.dp, GoldCoin, shape) else Modifier)
+                        .clickable { onSelectTab(tab) }
+                        .padding(vertical = 12.dp, horizontal = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = label,
+                        tint = if (selected) GoldCoin else CreamWell.copy(alpha = 0.72f),
+                        modifier = Modifier.size(26.dp)
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = label,
+                        fontFamily = DynaPuffFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        color = if (selected) Color.White else CreamWell.copy(alpha = 0.72f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun CandyBottomNavBar(
     activeTab: AppTab,
     onSelectTab: (AppTab) -> Unit
 ) {
+    val adaptive = LocalAdaptiveSpec.current
     Surface(
         color = RoyalDeep,
         border = BorderStroke(2.dp, RoyalRim),
@@ -741,7 +876,10 @@ fun CandyBottomNavBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(
+                    horizontal = if (adaptive.isNarrowPhone) 10.dp else 16.dp,
+                    vertical = if (adaptive.isShortHeight) 6.dp else 8.dp
+                ),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -770,7 +908,7 @@ fun CandyBottomNavBar(
                             if (selected) Modifier.border(2.dp, GoldCoin, shape) else Modifier
                         )
                         .clickable { onSelectTab(tab) }
-                        .padding(vertical = 10.dp),
+                        .padding(vertical = if (adaptive.isShortHeight) 8.dp else 10.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -778,15 +916,16 @@ fun CandyBottomNavBar(
                         imageVector = icon,
                         contentDescription = label,
                         tint = if (selected) GoldCoin else CreamWell.copy(alpha = 0.72f),
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(if (adaptive.isNarrowPhone) 21.dp else 24.dp)
                     )
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(if (adaptive.isNarrowPhone) 4.dp else 6.dp))
                     Text(
                         text = label,
                         fontFamily = DynaPuffFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        color = if (selected) Color.White else CreamWell.copy(alpha = 0.72f)
+                        fontSize = if (adaptive.isNarrowPhone) 13.sp else 14.sp,
+                        color = if (selected) Color.White else CreamWell.copy(alpha = 0.72f),
+                        maxLines = 1
                     )
                 }
             }

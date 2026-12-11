@@ -27,8 +27,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
@@ -85,6 +87,7 @@ import com.example.ui.theme.CandyRedTop
 import com.example.ui.theme.CreamWell
 import com.example.ui.theme.DynaPuffFamily
 import com.example.ui.theme.GoldCoin
+import com.example.ui.theme.LocalAdaptiveSpec
 import com.example.ui.theme.LocalReducedMotion
 import com.example.ui.theme.OnCandyAmber
 import com.example.ui.theme.OnCreamWell
@@ -161,7 +164,12 @@ fun StrokedText(
         fontSize = fontSize,
         textAlign = textAlign
     )
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+    val boxAlign = when (textAlign) {
+        TextAlign.Start, TextAlign.Left -> Alignment.CenterStart
+        TextAlign.End, TextAlign.Right -> Alignment.CenterEnd
+        else -> Alignment.Center
+    }
+    Box(modifier = modifier, contentAlignment = boxAlign) {
         // Subtle drop shadow
         Text(
             text = text,
@@ -204,6 +212,8 @@ fun GlossyButton(
     subLabel: String? = null,
     fontSize: TextUnit = 17.sp,
     cornerRadius: Dp = 26.dp,
+    minHeight: Dp = 50.dp,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
     testTag: String? = null,
     trailingContent: (@Composable RowScope.() -> Unit)? = null
 ) {
@@ -222,7 +232,7 @@ fun GlossyButton(
     Box(
         modifier = modifier
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
-            .heightIn(min = 52.dp)
+            .heightIn(min = minHeight)
             .clip(shape)
             .clickable(
                 enabled = enabled,
@@ -230,7 +240,8 @@ fun GlossyButton(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick
-            )
+            ),
+        propagateMinConstraints = true
     ) {
         // Bottom 3D bevel lip
         Box(
@@ -240,11 +251,11 @@ fun GlossyButton(
                 .clip(shape)
                 .background(effectiveLip)
         )
-        // Main glossy face
+        // Main glossy face — respects parent minConstraints when fillMaxWidth/weight is used,
+        // and shrinks cleanly to wrap its content inside compact Row layouts!
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
+                .heightIn(min = minHeight - 2.dp)
                 .offset(y = pressOffset)
                 .padding(bottom = 4.dp)
                 .clip(shape)
@@ -252,18 +263,20 @@ fun GlossyButton(
                 .border(2.5.dp, CreamWell.copy(alpha = if (enabled) 0.95f else 0.5f), shape),
             contentAlignment = Alignment.Center
         ) {
-            // Top candy specular highlight bar
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth(0.88f)
-                    .padding(top = 3.dp)
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Color.White.copy(alpha = 0.32f))
-            )
+            // Top candy specular highlight bar bounded via matchParentSize so it never inflates wrap width
+            Box(modifier = Modifier.matchParentSize()) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth(0.86f)
+                        .padding(top = 3.dp)
+                        .height(7.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.White.copy(alpha = 0.32f))
+                )
+            }
             Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                modifier = Modifier.padding(contentPadding),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center
             ) {
@@ -272,9 +285,9 @@ fun GlossyButton(
                         imageVector = icon,
                         contentDescription = null,
                         tint = style.contentColor,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(20.dp)
                     )
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(6.dp))
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     if (style.strokeText && enabled) {
@@ -303,12 +316,13 @@ fun GlossyButton(
                             fontWeight = FontWeight.Bold,
                             fontSize = 11.sp,
                             color = style.contentColor.copy(alpha = 0.9f),
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
                 if (trailingContent != null) {
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(6.dp))
                     trailingContent()
                 }
             }
@@ -415,6 +429,11 @@ fun CandyModalShell(
     topFloatingContent: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val adaptive = LocalAdaptiveSpec.current
+    val horizontalInset = if (adaptive.isNarrowPhone) 12.dp else 18.dp
+    val verticalInset = adaptive.modalVerticalPadding
+    val maxModalHeight = (adaptive.maxHeight - verticalInset * 2).coerceAtLeast(240.dp)
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -424,7 +443,7 @@ fun CandyModalShell(
                 indication = null,
                 onClick = { onDismiss?.invoke() }
             )
-            .padding(horizontal = 18.dp, vertical = 24.dp),
+            .padding(horizontal = horizontalInset, vertical = verticalInset),
         contentAlignment = Alignment.Center
     ) {
         if (topFloatingContent != null) {
@@ -434,14 +453,15 @@ fun CandyModalShell(
         Box(
             modifier = modifier
                 .fillMaxWidth()
-                .widthIn(max = 440.dp)
+                .widthIn(max = adaptive.modalMaxWidth)
+                .heightIn(max = maxModalHeight)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = {}
                 )
         ) {
-            val modalShape = RoundedCornerShape(30.dp)
+            val modalShape = RoundedCornerShape(if (adaptive.isNarrowPhone) 24.dp else 30.dp)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -460,7 +480,10 @@ fun CandyModalShell(
                                 listOf(headerColor.copy(alpha = 0.94f), headerColor)
                             )
                         )
-                        .padding(horizontal = 24.dp, vertical = 15.dp),
+                        .padding(
+                            horizontal = if (adaptive.isNarrowPhone) 16.dp else 24.dp,
+                            vertical = adaptive.modalHeaderVerticalPadding
+                        ),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     if (!headerBadge.isNullOrBlank()) {
@@ -489,13 +512,13 @@ fun CandyModalShell(
                                 imageVector = headerIcon,
                                 contentDescription = null,
                                 tint = GoldCoin,
-                                modifier = Modifier.size(28.dp)
+                                modifier = Modifier.size(if (adaptive.isNarrowPhone) 24.dp else 28.dp)
                             )
                             Spacer(Modifier.width(8.dp))
                         }
                         StrokedText(
                             text = title,
-                            fontSize = 25.sp,
+                            fontSize = adaptive.modalTitleFontSize,
                             color = titleColor,
                             strokeWidthPx = 6.5f
                         )
@@ -506,7 +529,7 @@ fun CandyModalShell(
                             text = headerSubtitle,
                             fontFamily = RubikFamily,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.sp,
+                            fontSize = if (adaptive.isNarrowPhone) 12.sp else 13.sp,
                             color = CreamWell.copy(alpha = 0.92f),
                             textAlign = TextAlign.Center
                         )
@@ -521,7 +544,8 @@ fun CandyModalShell(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
+                        .verticalScroll(rememberScrollState())
+                        .padding(if (adaptive.isNarrowPhone || adaptive.isVeryShortHeight) 12.dp else 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     content = content
                 )

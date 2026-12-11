@@ -16,6 +16,7 @@ import com.example.model.LevelCompleteSummary
 import com.example.model.LevelRecord
 import com.example.model.MockAdState
 import com.example.model.PlayerState
+import com.example.model.PourAnimationEvent
 import com.example.model.RewardedAdAction
 import com.example.model.RootDestination
 import com.example.model.TraySlot
@@ -466,6 +467,49 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         executeColumnToColumn(board, selectedCol, colIdx)
     }
 
+    /**
+     * Atomic drag-to-pour between two board columns.
+     */
+    fun onDirectColumnPour(srcCol: Int, dstCol: Int) {
+        val board = _boardState.value ?: return
+        if (_activeModal.value != ActiveModal.None || _mockAdState.value != MockAdState.None) return
+        if (board.activeBoosterMode != null) return
+        if (srcCol !in board.columns.indices || dstCol !in board.columns.indices || srcCol == dstCol) return
+        executeColumnToColumn(board, srcCol, dstCol)
+    }
+
+    /**
+     * Atomic drag-to-park from a board column into a tray slot.
+     */
+    fun onDirectColumnToTray(srcCol: Int, trayIdx: Int) {
+        val board = _boardState.value ?: return
+        if (_activeModal.value != ActiveModal.None || _mockAdState.value != MockAdState.None) return
+        if (board.activeBoosterMode != null) return
+        if (srcCol !in board.columns.indices || trayIdx !in board.tray.indices) return
+
+        val slot = board.tray[trayIdx]
+        if (slot.isLocked) {
+            onTraySlotTapped(trayIdx)
+            return
+        }
+        if (slot.jelly != null) {
+            triggerIllegalShake(srcCol)
+            return
+        }
+        executeColumnToTray(board, srcCol, trayIdx)
+    }
+
+    /**
+     * Atomic drag-to-place from a tray slot onto a board column.
+     */
+    fun onDirectTrayToColumn(trayIdx: Int, dstCol: Int) {
+        val board = _boardState.value ?: return
+        if (_activeModal.value != ActiveModal.None || _mockAdState.value != MockAdState.None) return
+        if (board.activeBoosterMode != null) return
+        if (trayIdx !in board.tray.indices || dstCol !in board.columns.indices) return
+        executeTrayToColumn(board, trayIdx, dstCol)
+    }
+
     private fun executeColumnToColumn(board: BoardUiState, srcColIdx: Int, dstColIdx: Int) {
         val src = board.columns[srcColIdx]
         val dst = board.columns[dstColIdx]
@@ -484,6 +528,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         pushUndoSnapshot(board)
         val newCols = board.columns.toMutableList()
         val movedList = src.jellies.takeLast(movable)
+        val fromTopSlot = src.jellies.lastIndex
+        val toStartSlot = dst.jellies.size
         newCols[srcColIdx] = src.copy(jellies = src.jellies.dropLast(movable))
         val updatedDst = dst.copy(jellies = dst.jellies + movedList)
         newCols[dstColIdx] = updatedDst
@@ -494,7 +540,16 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             newColumns = newCols,
             newTray = board.tray,
             movedCount = movable,
-            justSortedColumn = updatedDst.isSorted
+            justSortedColumnIndex = if (updatedDst.isSorted) dstColIdx else null,
+            pourEvent = PourAnimationEvent(
+                seq = board.pourAnimSeq + 1,
+                fromColumn = srcColIdx,
+                toColumn = dstColIdx,
+                color = topColor,
+                count = movable,
+                fromTopSlot = fromTopSlot,
+                toStartSlot = toStartSlot
+            )
         )
     }
 
@@ -504,6 +559,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val targetCol = board.columns[colIdx]
         if (trayJelly != null && targetCol.canReceive(trayJelly)) {
             pushUndoSnapshot(board)
+            val toStartSlot = targetCol.jellies.size
             val newCols = board.columns.toMutableList()
             val updatedTarget = targetCol.copy(jellies = targetCol.jellies + trayJelly)
             newCols[colIdx] = updatedTarget
@@ -517,7 +573,16 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 newColumns = newCols,
                 newTray = newTray,
                 movedCount = 1,
-                justSortedColumn = updatedTarget.isSorted
+                justSortedColumnIndex = if (updatedTarget.isSorted) colIdx else null,
+                pourEvent = PourAnimationEvent(
+                    seq = board.pourAnimSeq + 1,
+                    fromColumn = -1 - trayIdx,
+                    toColumn = colIdx,
+                    color = trayJelly,
+                    count = 1,
+                    fromTopSlot = 0,
+                    toStartSlot = toStartSlot
+                )
             )
         } else {
             triggerIllegalShake(colIdx)
@@ -534,6 +599,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         pushUndoSnapshot(board)
+        val fromTopSlot = src.jellies.lastIndex
         val newCols = board.columns.toMutableList()
         newCols[srcIdx] = src.copy(jellies = src.jellies.dropLast(1))
         decrementOtherFrozenColumns(newCols, excluded = setOf(srcIdx))
@@ -546,7 +612,16 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             newColumns = newCols,
             newTray = newTray,
             movedCount = 1,
-            justSortedColumn = false
+            justSortedColumnIndex = null,
+            pourEvent = PourAnimationEvent(
+                seq = board.pourAnimSeq + 1,
+                fromColumn = srcIdx,
+                toColumn = -1 - slotIdx,
+                color = topJelly,
+                count = 1,
+                fromTopSlot = fromTopSlot,
+                toStartSlot = 0
+            )
         )
     }
 
@@ -617,11 +692,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         newColumns: List<ColumnState>,
         newTray: List<TraySlot>,
         movedCount: Int,
-        justSortedColumn: Boolean
+        justSortedColumnIndex: Int?,
+        pourEvent: PourAnimationEvent
     ) {
         val now = System.currentTimeMillis()
         val nextMovesLeft = (prevBoard.movesLeft - 1).coerceAtLeast(0)
         val nextMovesUsed = prevBoard.movesUsed + 1
+        val justSortedColumn = justSortedColumnIndex != null
 
         var nextCombo = prevBoard.combo
         var nextComboSeq = prevBoard.comboDisplaySeq
@@ -662,12 +739,22 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             comboBonusCoins = nextComboBonus,
             hint = null,
             undoStackSize = undoStack.size,
-            lastMoveTimestampMs = now
+            lastMoveTimestampMs = now,
+            pourAnimSeq = pourEvent.seq,
+            lastPourEvent = pourEvent,
+            lastSortedColumnIndex = justSortedColumnIndex ?: prevBoard.lastSortedColumnIndex,
+            sortedBurstSeq = if (justSortedColumn) prevBoard.sortedBurstSeq + 1 else prevBoard.sortedBurstSeq
         )
         _boardState.value = updated
 
         when {
-            updated.isVictory -> handleLevelVictory(updated)
+            updated.isVictory -> {
+                idleHintJob?.cancel()
+                viewModelScope.launch {
+                    delay(340L)
+                    handleLevelVictory(updated)
+                }
+            }
             updated.movesLeft <= 0 -> handleLevelFailed()
             else -> scheduleIdleHint()
         }
@@ -858,6 +945,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val src = board.columns[colIdx]
         val dst = board.columns[dstIdx]
         val jelly = src.topColor ?: return
+        val fromTopSlot = src.jellies.lastIndex
+        val toStartSlot = dst.jellies.size
         val newCols = board.columns.toMutableList()
         newCols[colIdx] = src.copy(jellies = src.jellies.dropLast(1))
         val updatedDst = dst.copy(jellies = dst.jellies + jelly)
@@ -867,17 +956,34 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         soundManager.playBooster()
         if (updatedDst.isSorted) soundManager.playColumnSorted()
 
+        val nextSeq = board.pourAnimSeq + 1
         val updated = board.copy(
             columns = newCols,
             activeBoosterMode = null,
             selectedColumnIndex = null,
             selectedTrayIndex = null,
             hint = null,
-            undoStackSize = undoStack.size
+            undoStackSize = undoStack.size,
+            pourAnimSeq = nextSeq,
+            lastPourEvent = PourAnimationEvent(
+                seq = nextSeq,
+                fromColumn = colIdx,
+                toColumn = dstIdx,
+                color = jelly,
+                count = 1,
+                fromTopSlot = fromTopSlot,
+                toStartSlot = toStartSlot
+            ),
+            lastSortedColumnIndex = if (updatedDst.isSorted) dstIdx else board.lastSortedColumnIndex,
+            sortedBurstSeq = if (updatedDst.isSorted) board.sortedBurstSeq + 1 else board.sortedBurstSeq
         )
         _boardState.value = updated
         if (updated.isVictory) {
-            handleLevelVictory(updated)
+            idleHintJob?.cancel()
+            viewModelScope.launch {
+                delay(340L)
+                handleLevelVictory(updated)
+            }
         } else {
             scheduleIdleHint()
         }

@@ -24,8 +24,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
@@ -77,6 +79,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -91,6 +94,7 @@ import com.example.ui.components.CreamWellCard
 import com.example.ui.components.GlossyButton
 import com.example.ui.components.GlossyCircleButton
 import com.example.ui.components.StrokedText
+import com.example.ui.components.VictoryConfettiOverlay
 import com.example.ui.theme.CandyAmber
 import com.example.ui.theme.CandyAmberTop
 import com.example.ui.theme.CandyBlue
@@ -102,6 +106,7 @@ import com.example.ui.theme.CandyRedTop
 import com.example.ui.theme.CreamWell
 import com.example.ui.theme.DynaPuffFamily
 import com.example.ui.theme.GoldCoin
+import com.example.ui.theme.LocalAdaptiveSpec
 import com.example.ui.theme.OnCandyAmber
 import com.example.ui.theme.OnCreamWell
 import com.example.ui.theme.PrimaryAmethyst
@@ -113,9 +118,6 @@ import com.example.ui.theme.SourceCodeProFamily
 import com.example.ui.theme.SurfaceContainer
 import kotlinx.coroutines.delay
 
-/**
- * Matches stitch_jelly_saga_ui_ux_design/level_start/code.html
- */
 @Composable
 fun LevelStartModal(
     level: Int,
@@ -123,6 +125,7 @@ fun LevelStartModal(
     onPlay: (Set<BoosterType>) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val adaptive = LocalAdaptiveSpec.current
     val previewCfg = remember(level) { LevelGenerator.generateLevel(level) }
     var selectedBoosters by remember(level) { mutableStateOf(emptySet<BoosterType>()) }
 
@@ -131,8 +134,7 @@ fun LevelStartModal(
         headerColor = if (previewCfg.isHard) CandyRed else PrimaryAmethyst,
         onDismiss = onDismiss
     ) {
-        // Cream Well: Goal + 3-Star Targets
-        CreamWellCard(padding = PaddingValues(14.dp)) {
+        CreamWellCard(padding = PaddingValues(if (adaptive.isNarrowPhone) 11.dp else 14.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Center,
@@ -140,7 +142,7 @@ fun LevelStartModal(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(if (adaptive.isNarrowPhone) 40.dp else 44.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(PrimaryAmethyst)
                         .border(2.dp, RoyalRim, RoundedCornerShape(14.dp)),
@@ -150,29 +152,33 @@ fun LevelStartModal(
                         imageVector = Icons.Rounded.Layers,
                         contentDescription = null,
                         tint = Color.White,
-                        modifier = Modifier.size(26.dp)
+                        modifier = Modifier.size(24.dp)
                     )
                 }
                 Spacer(Modifier.width(12.dp))
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Sort ${previewCfg.colorCount} columns",
                         fontFamily = DynaPuffFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 19.sp,
-                        color = OnCreamWell
+                        fontSize = if (adaptive.isNarrowPhone) 17.sp else 19.sp,
+                        color = OnCreamWell,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = "${previewCfg.moveLimit} Moves${if (previewCfg.isHard) " • Hard 2X Coins" else ""}",
                         fontFamily = RubikFamily,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 12.sp,
-                        color = if (previewCfg.isHard) CandyRed else OnCreamWell.copy(alpha = 0.72f)
+                        color = if (previewCfg.isHard) CandyRed else OnCreamWell.copy(alpha = 0.72f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
             HorizontalDivider(color = Color(0xFFDAD0EB), thickness = 1.dp)
             Spacer(Modifier.height(10.dp))
 
@@ -186,7 +192,7 @@ fun LevelStartModal(
             }
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
 
         StrokedText(
             text = "Select Boosters",
@@ -195,9 +201,8 @@ fun LevelStartModal(
             strokeWidthPx = 5f
         )
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
 
-        // 3 Glossy Square Dark-Purple Booster Tiles (matches Stitch level_start)
         val options = listOf(
             Triple(BoosterType.SHUFFLE, "Shuffle", Icons.Rounded.Shuffle),
             Triple(BoosterType.SMASH, "Extra Tray", Icons.Rounded.Inventory2),
@@ -205,7 +210,7 @@ fun LevelStartModal(
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(if (adaptive.isNarrowPhone) 6.dp else 10.dp)
         ) {
             options.forEach { (booster, label, icon) ->
                 val count = playerState.boosters[booster] ?: 0
@@ -236,27 +241,27 @@ fun LevelStartModal(
                                 color = if (chosen) GoldCoin else CreamWell,
                                 shape = tileShape
                             )
-                            .padding(vertical = 12.dp, horizontal = 4.dp),
+                            .padding(vertical = 10.dp, horizontal = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Icon(
                             imageVector = icon,
                             contentDescription = label,
                             tint = if (count > 0) Color.White else Color.White.copy(alpha = 0.4f),
-                            modifier = Modifier.size(30.dp)
+                            modifier = Modifier.size(if (adaptive.isNarrowPhone) 26.dp else 30.dp)
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
                             text = label,
                             fontFamily = RubikFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 11.sp,
+                            fontSize = if (adaptive.isNarrowPhone) 10.sp else 11.sp,
                             color = Color.White,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
-                    // Top-right badge (green checkmark when selected, red count otherwise)
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
@@ -288,14 +293,14 @@ fun LevelStartModal(
             }
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(14.dp))
 
         GlossyButton(
             text = "Play",
             onClick = { onPlay(selectedBoosters) },
             style = CandyStyle.GREEN,
             icon = Icons.Rounded.PlayArrow,
-            fontSize = 21.sp,
+            fontSize = if (adaptive.isNarrowPhone) 19.sp else 21.sp,
             testTag = "level_start_play_button",
             modifier = Modifier.fillMaxWidth()
         )
@@ -319,7 +324,7 @@ private fun StarTargetBox(stars: Int, label: String, modifier: Modifier = Modifi
                         imageVector = Icons.Rounded.Star,
                         contentDescription = null,
                         tint = GoldCoin,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(15.dp)
                     )
                 }
             }
@@ -328,23 +333,24 @@ private fun StarTargetBox(stars: Int, label: String, modifier: Modifier = Modifi
                 text = label,
                 fontFamily = SourceCodeProFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 11.sp,
+                fontSize = 10.sp,
                 color = OnCreamWell,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
 }
 
-/**
- * Matches stitch_jelly_saga_ui_ux_design/hard_level_warning/code.html — full-screen dramatic warning!
- */
 @Composable
 fun HardLevelWarningModal(
     level: Int,
     onAccept: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val adaptive = LocalAdaptiveSpec.current
+    val compact = adaptive.isVeryShortHeight || adaptive.isShortHeight
+
     Box(modifier = Modifier.fillMaxSize()) {
         CandyMeadowBackground(darkenAlpha = 0.62f, blurred = true)
 
@@ -353,12 +359,16 @@ fun HardLevelWarningModal(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 20.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = if (adaptive.isNarrowPhone) 16.dp else 24.dp, vertical = if (compact) 12.dp else 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Top bar: centered Level pill + close X on right
-            Box(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 520.dp)
+            ) {
                 Surface(
                     shape = RoundedCornerShape(50),
                     color = RoyalDeep,
@@ -368,7 +378,7 @@ fun HardLevelWarningModal(
                 ) {
                     StrokedText(
                         text = "Level $level",
-                        fontSize = 18.sp,
+                        fontSize = if (adaptive.isNarrowPhone) 16.sp else 18.sp,
                         color = Color.White,
                         strokeWidthPx = 4f,
                         modifier = Modifier.padding(horizontal = 22.dp, vertical = 8.dp)
@@ -386,14 +396,15 @@ fun HardLevelWarningModal(
                 )
             }
 
-            // Center Fiery Mascot + Tilted Crimson Banner
+            Spacer(Modifier.height(if (compact) 10.dp else 16.dp))
+
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.widthIn(max = 380.dp)
+                modifier = Modifier.widthIn(max = 420.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(216.dp)
+                        .size(adaptive.heroIllustrationSize)
                         .shadow(24.dp, RoundedCornerShape(32.dp))
                         .clip(RoundedCornerShape(32.dp))
                         .border(4.dp, GoldCoin, RoundedCornerShape(32.dp))
@@ -406,9 +417,8 @@ fun HardLevelWarningModal(
                     )
                 }
 
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(if (compact) 12.dp else 20.dp))
 
-                // Slightly tilted crimson HARD LEVEL plaque
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -422,7 +432,7 @@ fun HardLevelWarningModal(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(Brush.verticalGradient(listOf(CandyRedTop, CandyRed)))
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                            .padding(horizontal = 14.dp, vertical = if (compact) 10.dp else 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
@@ -430,30 +440,31 @@ fun HardLevelWarningModal(
                             imageVector = Icons.Rounded.Warning,
                             contentDescription = null,
                             tint = GoldCoin,
-                            modifier = Modifier.size(30.dp)
+                            modifier = Modifier.size(if (adaptive.isNarrowPhone || compact) 24.dp else 30.dp)
                         )
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(8.dp))
                         StrokedText(
                             text = "HARD LEVEL",
-                            fontSize = 30.sp,
+                            fontSize = if (adaptive.isNarrowPhone || compact) 24.sp else 30.sp,
                             color = Color.White,
-                            strokeWidthPx = 7f
+                            strokeWidthPx = 7f,
+                            maxLines = 1
                         )
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(8.dp))
                         Icon(
                             imageVector = Icons.Rounded.Warning,
                             contentDescription = null,
                             tint = GoldCoin,
-                            modifier = Modifier.size(30.dp)
+                            modifier = Modifier.size(if (adaptive.isNarrowPhone || compact) 24.dp else 30.dp)
                         )
                     }
                 }
 
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(if (compact) 10.dp else 16.dp))
 
                 StrokedText(
                     text = "Fewer moves and locked columns ahead! Bring your boosters for 2X coin rewards.",
-                    fontSize = 15.sp,
+                    fontSize = if (adaptive.isNarrowPhone) 13.sp else 15.sp,
                     color = CreamWell,
                     strokeWidthPx = 4f,
                     fontFamily = RubikFamily,
@@ -462,17 +473,18 @@ fun HardLevelWarningModal(
                 )
             }
 
-            // Bottom Full-Width Glossy Green Start Level Button
+            Spacer(Modifier.height(if (compact) 12.dp else 18.dp))
+
             GlossyButton(
                 text = "Start Level",
                 onClick = onAccept,
                 style = CandyStyle.GREEN,
                 icon = Icons.Rounded.PlayArrow,
-                fontSize = 22.sp,
+                fontSize = if (adaptive.isNarrowPhone) 19.sp else 22.sp,
                 testTag = "hard_warning_accept_button",
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 380.dp)
+                    .widthIn(max = 420.dp)
             )
         }
     }
@@ -531,9 +543,6 @@ fun BoosterTutorialModal(
     }
 }
 
-/**
- * Matches stitch_jelly_saga_ui_ux_design/level_complete/code.html — full-screen celebratory layout!
- */
 @Composable
 fun LevelCompleteModal(
     summary: LevelCompleteSummary,
@@ -541,6 +550,9 @@ fun LevelCompleteModal(
     onNextLevel: () -> Unit,
     onBackToMap: () -> Unit
 ) {
+    val adaptive = LocalAdaptiveSpec.current
+    val compact = adaptive.isVeryShortHeight || adaptive.isShortHeight
+
     var revealedCoins by remember(summary.totalCoins) { mutableIntStateOf(0) }
     LaunchedEffect(summary.totalCoins) {
         delay(120L)
@@ -554,19 +566,22 @@ fun LevelCompleteModal(
 
     Box(modifier = Modifier.fillMaxSize()) {
         CandyMeadowBackground(darkenAlpha = 0.50f, blurred = true)
+        VictoryConfettiOverlay(modifier = Modifier.fillMaxSize())
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 18.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = if (adaptive.isNarrowPhone) 14.dp else 20.dp, vertical = if (compact) 10.dp else 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Top bar: Map shortcut + 3 Giant Celebratory Stars + Well Done!
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 520.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(modifier = Modifier.fillMaxWidth()) {
@@ -590,24 +605,34 @@ fun LevelCompleteModal(
                             text = if (summary.isHard) "LEVEL ${summary.level} • HARD CLEAR" else "LEVEL ${summary.level} CLEAR",
                             fontFamily = RubikFamily,
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 12.sp,
+                            fontSize = if (adaptive.isNarrowPhone) 11.sp else 12.sp,
                             color = CreamWell,
+                            maxLines = 1,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
                         )
                     }
                 }
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(if (compact) 6.dp else 10.dp))
 
-                // 3 Large Golden Stars (center elevated & larger)
+                val sideStarSize = when {
+                    adaptive.isVeryShortHeight -> 38.dp
+                    adaptive.isShortHeight -> 44.dp
+                    else -> 54.dp
+                }
+                val centerStarSize = when {
+                    adaptive.isVeryShortHeight -> 50.dp
+                    adaptive.isShortHeight -> 58.dp
+                    else -> 70.dp
+                }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.Bottom
                 ) {
                     for (s in 1..3) {
                         val earned = s <= summary.starsEarned
-                        val size = if (s == 2) 70.dp else 54.dp
-                        val lift = if (s == 2) (-8).dp else 0.dp
+                        val size = if (s == 2) centerStarSize else sideStarSize
+                        val lift = if (s == 2) (if (compact) (-5).dp else (-8).dp) else 0.dp
                         Icon(
                             imageVector = Icons.Rounded.Star,
                             contentDescription = if (earned) "Earned star" else "Empty star",
@@ -623,20 +648,25 @@ fun LevelCompleteModal(
 
                 StrokedText(
                     text = "Well Done!",
-                    fontSize = 36.sp,
+                    fontSize = when {
+                        adaptive.isVeryShortHeight -> 28.sp
+                        adaptive.isNarrowPhone -> 30.sp
+                        else -> 36.sp
+                    },
                     color = GoldCoin,
                     strokeWidthPx = 8f
                 )
             }
 
-            // Centerpiece: Large Golden-Bordered Trophy Card + Glossy Crimson Coin Reward Plaque
+            Spacer(Modifier.height(if (compact) 8.dp else 12.dp))
+
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.widthIn(max = 380.dp)
+                modifier = Modifier.widthIn(max = 420.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(204.dp)
+                        .size(adaptive.heroIllustrationSize)
                         .shadow(24.dp, RoundedCornerShape(32.dp))
                         .clip(RoundedCornerShape(32.dp))
                         .border(4.dp, GoldCoin, RoundedCornerShape(32.dp))
@@ -649,9 +679,8 @@ fun LevelCompleteModal(
                     )
                 }
 
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(if (compact) 10.dp else 16.dp))
 
-                // Glossy Crimson Coin Reward Plaque (matches Stitch bg-candy-red border-4 border-cream-well)
                 Surface(
                     shape = RoundedCornerShape(24.dp),
                     color = CandyRed,
@@ -663,7 +692,7 @@ fun LevelCompleteModal(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(Brush.verticalGradient(listOf(CandyRedTop, CandyRed)))
-                            .padding(horizontal = 20.dp, vertical = 14.dp),
+                            .padding(horizontal = 16.dp, vertical = if (compact) 10.dp else 14.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
@@ -680,12 +709,12 @@ fun LevelCompleteModal(
                                 imageVector = Icons.Rounded.MonetizationOn,
                                 contentDescription = null,
                                 tint = GoldCoin,
-                                modifier = Modifier.size(34.dp)
+                                modifier = Modifier.size(if (adaptive.isNarrowPhone || compact) 28.dp else 34.dp)
                             )
                             Spacer(Modifier.width(8.dp))
                             StrokedText(
                                 text = "+$animatedCoins",
-                                fontSize = 36.sp,
+                                fontSize = if (adaptive.isNarrowPhone || compact) 30.sp else 36.sp,
                                 color = Color.White,
                                 strokeWidthPx = 7f
                             )
@@ -703,12 +732,13 @@ fun LevelCompleteModal(
                 }
             }
 
-            // Bottom 2-Column Footer: 2X Coins (Amber) + Claim / Next (Green)
+            Spacer(Modifier.height(if (compact) 10.dp else 14.dp))
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 380.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    .widthIn(max = 420.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (!summary.doubled) {
                     GlossyButton(
@@ -717,7 +747,7 @@ fun LevelCompleteModal(
                         onClick = onWatchDoubleCoins,
                         style = CandyStyle.AMBER,
                         icon = Icons.Rounded.PlayCircle,
-                        fontSize = 16.sp,
+                        fontSize = if (adaptive.isNarrowPhone) 14.sp else 16.sp,
                         testTag = "victory_double_coins_button",
                         modifier = Modifier.weight(1f)
                     )
@@ -728,7 +758,7 @@ fun LevelCompleteModal(
                     onClick = onNextLevel,
                     style = CandyStyle.GREEN,
                     icon = Icons.Rounded.PlayArrow,
-                    fontSize = 18.sp,
+                    fontSize = if (adaptive.isNarrowPhone) 16.sp else 18.sp,
                     testTag = "victory_next_button",
                     modifier = Modifier.weight(1f)
                 )
@@ -737,9 +767,6 @@ fun LevelCompleteModal(
     }
 }
 
-/**
- * Matches stitch_jelly_saga_ui_ux_design/level_failed/code.html
- */
 @Composable
 fun LevelFailedModal(
     level: Int,
@@ -749,14 +776,14 @@ fun LevelFailedModal(
     onTryAgain: () -> Unit,
     onQuitToMap: () -> Unit
 ) {
+    val adaptive = LocalAdaptiveSpec.current
     CandyModalShell(
         title = "Level $level",
         headerColor = PrimaryAmethyst,
         onDismiss = onQuitToMap,
         showCloseButton = true
     ) {
-        // Cream Well: Giant Broken Heart + "-1"
-        CreamWellCard(padding = PaddingValues(vertical = 22.dp, horizontal = 16.dp)) {
+        CreamWellCard(padding = PaddingValues(vertical = if (adaptive.isVeryShortHeight) 14.dp else 20.dp, horizontal = 14.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Center,
@@ -766,14 +793,14 @@ fun LevelFailedModal(
                     imageVector = Icons.Rounded.HeartBroken,
                     contentDescription = "Lost life",
                     tint = CandyRed,
-                    modifier = Modifier.size(64.dp)
+                    modifier = Modifier.size(if (adaptive.isVeryShortHeight) 50.dp else 64.dp)
                 )
                 Spacer(Modifier.width(12.dp))
                 Text(
                     text = "-1",
                     fontFamily = DynaPuffFamily,
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize = 40.sp,
+                    fontSize = if (adaptive.isVeryShortHeight) 34.sp else 40.sp,
                     color = CandyRed
                 )
             }
@@ -789,18 +816,17 @@ fun LevelFailedModal(
             )
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
 
         StrokedText(
             text = "You failed!",
-            fontSize = 26.sp,
+            fontSize = if (adaptive.isNarrowPhone) 22.sp else 26.sp,
             color = Color.White,
             strokeWidthPx = 6f
         )
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
 
-        // Glossy Amber Coin Continue + Glossy Blue Free Video Continue
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -812,7 +838,7 @@ fun LevelFailedModal(
                 enabled = coins >= 120,
                 style = CandyStyle.AMBER,
                 icon = Icons.Rounded.MonetizationOn,
-                fontSize = 16.sp,
+                fontSize = if (adaptive.isNarrowPhone) 14.sp else 16.sp,
                 testTag = "failed_buy_moves_button",
                 modifier = Modifier.weight(1f)
             )
@@ -822,7 +848,7 @@ fun LevelFailedModal(
                 onClick = onWatchVideoForMoves,
                 style = CandyStyle.BLUE,
                 icon = Icons.Rounded.PlayCircle,
-                fontSize = 16.sp,
+                fontSize = if (adaptive.isNarrowPhone) 14.sp else 16.sp,
                 testTag = "failed_watch_video_moves_button",
                 modifier = Modifier.weight(1f)
             )
@@ -830,22 +856,18 @@ fun LevelFailedModal(
 
         Spacer(Modifier.height(10.dp))
 
-        // Big Glossy Green Try Again (matches Stitch level_failed primary CTA)
         GlossyButton(
             text = "Try Again",
             onClick = onTryAgain,
             style = CandyStyle.GREEN,
             icon = Icons.Rounded.Refresh,
-            fontSize = 20.sp,
+            fontSize = if (adaptive.isNarrowPhone) 18.sp else 20.sp,
             testTag = "failed_retry_button",
             modifier = Modifier.fillMaxWidth()
         )
     }
 }
 
-/**
- * Matches stitch_jelly_saga_ui_ux_design/level_failed_refill_lives/code.html AND out_of_lives/code.html!
- */
 @Composable
 fun LivesRefillModal(
     isOutOfLives: Boolean,
@@ -855,6 +877,7 @@ fun LivesRefillModal(
     onRefillFullWithCoins: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val adaptive = LocalAdaptiveSpec.current
     val nextLifeCountdown = remember(playerState.lives, playerState.lastLifeRegenMs, nowMs) {
         if (playerState.lives >= PlayerState.MAX_LIVES) "FULL"
         else {
@@ -868,8 +891,7 @@ fun LivesRefillModal(
         headerColor = PrimaryAmethyst,
         onDismiss = onDismiss
     ) {
-        // Cream Well: 5-Heart Visual Row (matches Stitch exact 5 hearts row!)
-        CreamWellCard(padding = PaddingValues(vertical = 18.dp, horizontal = 14.dp)) {
+        CreamWellCard(padding = PaddingValues(vertical = 16.dp, horizontal = 12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
@@ -881,7 +903,7 @@ fun LivesRefillModal(
                         imageVector = if (filled) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                         contentDescription = if (filled) "Full life" else "Empty life",
                         tint = if (filled) CandyRed else Color(0xFF9C8FB3),
-                        modifier = Modifier.size(38.dp)
+                        modifier = Modifier.size(if (adaptive.isNarrowPhone) 32.dp else 38.dp)
                     )
                 }
             }
@@ -890,7 +912,7 @@ fun LivesRefillModal(
                 text = "${playerState.lives} / ${PlayerState.MAX_LIVES} Lives",
                 fontFamily = DynaPuffFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 20.sp,
+                fontSize = if (adaptive.isNarrowPhone) 18.sp else 20.sp,
                 color = if (playerState.lives == 0) CandyRed else OnCreamWell,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
@@ -910,11 +932,10 @@ fun LivesRefillModal(
                 Spacer(Modifier.height(6.dp))
             }
 
-            // Timer Pill
             Surface(
                 shape = RoundedCornerShape(50),
                 color = if (isOutOfLives) RoyalDeep else CreamWell,
-                border = BorderStroke(2.dp, if (isOutOfLives) RoyalRim else RoyalRim)
+                border = BorderStroke(2.dp, RoyalRim)
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
@@ -940,13 +961,12 @@ fun LivesRefillModal(
             Spacer(Modifier.height(14.dp))
 
             if (isOutOfLives) {
-                // Out of Lives stacked Stitch buttons + underlined Wait link
                 GlossyButton(
                     text = "Watch video for 1 life",
                     onClick = onWatchVideoForLife,
                     style = CandyStyle.AMBER,
                     icon = Icons.Rounded.PlayCircle,
-                    fontSize = 16.sp,
+                    fontSize = if (adaptive.isNarrowPhone) 14.sp else 16.sp,
                     testTag = "lives_watch_video_button",
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -957,11 +977,11 @@ fun LivesRefillModal(
                     enabled = playerState.coins >= 200,
                     style = CandyStyle.GREEN,
                     icon = Icons.Rounded.MonetizationOn,
-                    fontSize = 16.sp,
+                    fontSize = if (adaptive.isNarrowPhone) 14.sp else 16.sp,
                     testTag = "lives_refill_coins_button",
                     modifier = Modifier.fillMaxWidth()
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     text = "Wait",
                     fontFamily = RubikFamily,
@@ -974,7 +994,6 @@ fun LivesRefillModal(
                         .padding(horizontal = 24.dp, vertical = 8.dp)
                 )
             } else {
-                // Refill Lives 2-column Stitch footer
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -985,7 +1004,7 @@ fun LivesRefillModal(
                         onClick = onWatchVideoForLife,
                         style = CandyStyle.AMBER,
                         icon = Icons.Rounded.PlayCircle,
-                        fontSize = 17.sp,
+                        fontSize = if (adaptive.isNarrowPhone) 15.sp else 17.sp,
                         testTag = "lives_watch_video_button",
                         modifier = Modifier.weight(1f)
                     )
@@ -996,7 +1015,7 @@ fun LivesRefillModal(
                         enabled = playerState.coins >= 200,
                         style = CandyStyle.GREEN,
                         icon = Icons.Rounded.MonetizationOn,
-                        fontSize = 17.sp,
+                        fontSize = if (adaptive.isNarrowPhone) 15.sp else 17.sp,
                         testTag = "lives_refill_coins_button",
                         modifier = Modifier.weight(1f)
                     )
@@ -1020,9 +1039,6 @@ fun LivesRefillModal(
     }
 }
 
-/**
- * Matches stitch_jelly_saga_ui_ux_design/power_up_shop/code.html — clean spotlight + 4-booster selector + 2-column footer!
- */
 @Composable
 fun PowerUpShopModal(
     playerState: PlayerState,
@@ -1030,6 +1046,7 @@ fun PowerUpShopModal(
     onWatchAdForBooster: (BoosterType) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val adaptive = LocalAdaptiveSpec.current
     var selectedBooster by remember { mutableStateOf(BoosterType.SHUFFLE) }
     val ownedCount = playerState.boosters[selectedBooster] ?: 0
     val boosterIcon = when (selectedBooster) {
@@ -1044,10 +1061,9 @@ fun PowerUpShopModal(
         headerColor = PrimaryAmethyst,
         onDismiss = onDismiss
     ) {
-        // 4 Glossy Booster Selector Chips
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(if (adaptive.isNarrowPhone) 5.dp else 8.dp)
         ) {
             BoosterType.entries.forEach { booster ->
                 val active = booster == selectedBooster
@@ -1079,23 +1095,24 @@ fun PowerUpShopModal(
                                 color = if (active) GoldCoin else CreamWell.copy(alpha = 0.7f),
                                 shape = shape
                             )
-                            .padding(vertical = 8.dp),
+                            .padding(vertical = 8.dp, horizontal = 2.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Icon(
                             imageVector = icon,
                             contentDescription = booster.title,
                             tint = Color.White,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(if (adaptive.isNarrowPhone) 20.dp else 22.dp)
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = booster.title,
+                            text = booster.title.split(" ").last(),
                             fontFamily = RubikFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 10.sp,
+                            fontSize = if (adaptive.isNarrowPhone) 9.sp else 10.sp,
                             color = Color.White,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     Box(
@@ -1121,8 +1138,7 @@ fun PowerUpShopModal(
 
         Spacer(Modifier.height(12.dp))
 
-        // Cream Well Spotlight (exact Stitch power_up_shop centerpiece!)
-        CreamWellCard(padding = PaddingValues(vertical = 18.dp, horizontal = 16.dp)) {
+        CreamWellCard(padding = PaddingValues(vertical = 16.dp, horizontal = 14.dp)) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -1133,7 +1149,7 @@ fun PowerUpShopModal(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(72.dp)
+                            .size(if (adaptive.isNarrowPhone) 60.dp else 72.dp)
                             .shadow(6.dp, CircleShape)
                             .clip(CircleShape)
                             .background(Brush.verticalGradient(listOf(CandyGreenTop, CandyGreen)))
@@ -1144,7 +1160,7 @@ fun PowerUpShopModal(
                             imageVector = boosterIcon,
                             contentDescription = selectedBooster.title,
                             tint = Color.White,
-                            modifier = Modifier.size(38.dp)
+                            modifier = Modifier.size(if (adaptive.isNarrowPhone) 32.dp else 38.dp)
                         )
                     }
                     Spacer(Modifier.width(14.dp))
@@ -1153,7 +1169,7 @@ fun PowerUpShopModal(
                             text = "+1",
                             fontFamily = DynaPuffFamily,
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 34.sp,
+                            fontSize = if (adaptive.isNarrowPhone) 30.sp else 34.sp,
                             color = PrimaryAmethyst
                         )
                         Text(
@@ -1181,14 +1197,14 @@ fun PowerUpShopModal(
 
         StrokedText(
             text = "Get ${selectedBooster.title} Boosters",
-            fontSize = 20.sp,
+            fontSize = if (adaptive.isNarrowPhone) 17.sp else 20.sp,
             color = Color.White,
-            strokeWidthPx = 5f
+            strokeWidthPx = 5f,
+            maxLines = 1
         )
 
         Spacer(Modifier.height(12.dp))
 
-        // 2-Column Stitch Footer: Free +1 (Amber) | Coin Price (Green)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -1199,7 +1215,7 @@ fun PowerUpShopModal(
                 onClick = { onWatchAdForBooster(selectedBooster) },
                 style = CandyStyle.AMBER,
                 icon = Icons.Rounded.PlayCircle,
-                fontSize = 15.sp,
+                fontSize = if (adaptive.isNarrowPhone) 14.sp else 15.sp,
                 testTag = "powerup_ad_${selectedBooster.name.lowercase()}",
                 modifier = Modifier.weight(1f)
             )
@@ -1210,7 +1226,7 @@ fun PowerUpShopModal(
                 enabled = playerState.coins >= selectedBooster.coinPrice,
                 style = CandyStyle.GREEN,
                 icon = Icons.Rounded.MonetizationOn,
-                fontSize = 16.sp,
+                fontSize = if (adaptive.isNarrowPhone) 14.sp else 16.sp,
                 testTag = "powerup_buy_${selectedBooster.name.lowercase()}",
                 modifier = Modifier.weight(1f)
             )
@@ -1218,12 +1234,6 @@ fun PowerUpShopModal(
     }
 }
 
-/**
- * Matches stitch_jelly_saga_ui_ux_design/pause_settings/code.html EXACTLY!
- * Clean 3-column glossy square toggles (Sound / Music / Vibrate), Language 2x2 grid,
- * 3 compact glossy pills (Privacy Policy / Terms & Data / Contact Support),
- * clean Resume/Restart/Home footer — NO cluttered extra card section below Resume!
- */
 @Composable
 fun PauseSettingsModal(
     inGameplay: Boolean,
@@ -1239,60 +1249,63 @@ fun PauseSettingsModal(
     onQuitToMap: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val adaptive = LocalAdaptiveSpec.current
     var versionTaps by remember { mutableIntStateOf(0) }
+    val tileAspect = if (adaptive.isVeryShortHeight) 1.35f else 1.05f
 
     CandyModalShell(
         title = "Settings",
         headerColor = PrimaryAmethyst,
         onDismiss = onDismiss,
-        topFloatingContent = {
-            // Subtle floating top-right Lives pill (matches Stitch pause_settings)
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .padding(top = 4.dp),
-                contentAlignment = Alignment.TopEnd
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = RoyalBackdrop,
-                    border = BorderStroke(2.dp, CreamWell),
-                    shadowElevation = 6.dp
+        topFloatingContent = if (!adaptive.isVeryShortHeight) {
+            {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .padding(top = 4.dp),
+                    contentAlignment = Alignment.TopEnd
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = RoyalBackdrop,
+                        border = BorderStroke(2.dp, CreamWell),
+                        shadowElevation = 6.dp
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Favorite,
-                            contentDescription = "Lives",
-                            tint = CandyRedTop,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            text = "${playerState.lives}",
-                            fontFamily = DynaPuffFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
-                            color = Color.White
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Favorite,
+                                contentDescription = "Lives",
+                                tint = CandyRedTop,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = "${playerState.lives}",
+                                fontFamily = DynaPuffFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                                color = Color.White
+                            )
+                        }
                     }
                 }
             }
-        }
+        } else null
     ) {
-        // 1. Cream Well #1: 3-Column Glossy Square Toggle Grid (Sound, Music, Vibrate)
         CreamWellCard(padding = PaddingValues(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(if (adaptive.isNarrowPhone) 6.dp else 10.dp)
             ) {
                 SettingsToggleTile(
                     label = if (playerState.soundEnabled) "Sound On" else "Sound Off",
                     icon = if (playerState.soundEnabled) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
                     active = playerState.soundEnabled,
+                    aspectRatio = tileAspect,
                     onClick = { onToggleSound(!playerState.soundEnabled) },
                     testTag = "settings_sound_toggle",
                     modifier = Modifier.weight(1f)
@@ -1301,6 +1314,7 @@ fun PauseSettingsModal(
                     label = if (playerState.musicEnabled) "Music On" else "Music Off",
                     icon = if (playerState.musicEnabled) Icons.Rounded.MusicNote else Icons.Rounded.MusicOff,
                     active = playerState.musicEnabled,
+                    aspectRatio = tileAspect,
                     onClick = { onToggleMusic(!playerState.musicEnabled) },
                     testTag = "settings_music_toggle",
                     modifier = Modifier.weight(1f)
@@ -1309,6 +1323,7 @@ fun PauseSettingsModal(
                     label = if (playerState.vibrationEnabled) "Vibrate On" else "Vibrate Off",
                     icon = Icons.Rounded.Vibration,
                     active = playerState.vibrationEnabled,
+                    aspectRatio = tileAspect,
                     onClick = { onToggleVibration(!playerState.vibrationEnabled) },
                     testTag = "settings_vibration_toggle",
                     modifier = Modifier.weight(1f)
@@ -1316,9 +1331,8 @@ fun PauseSettingsModal(
             }
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
 
-        // 2. Cream Well #2: Language Selector (2x2 grid matching Stitch pause_settings)
         CreamWellCard(padding = PaddingValues(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
@@ -1336,7 +1350,7 @@ fun PauseSettingsModal(
                     color = OnCreamWell
                 )
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
 
             val langRows = listOf(
                 listOf("en" to "English", "ur" to "Urdu"),
@@ -1353,7 +1367,7 @@ fun PauseSettingsModal(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(48.dp)
+                                .height(46.dp)
                                 .clip(shape)
                                 .background(
                                     if (active) Brush.verticalGradient(listOf(CandyBlueTop, CandyBlue))
@@ -1372,7 +1386,8 @@ fun PauseSettingsModal(
                                 fontFamily = RubikFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
-                                color = if (active) Color.White else OnCreamWell
+                                color = if (active) Color.White else OnCreamWell,
+                                maxLines = 1
                             )
                         }
                     }
@@ -1381,18 +1396,18 @@ fun PauseSettingsModal(
             }
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
 
-        // 3. Inline Row of 3 Glossy Candy Pills (NO extra card box!)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(if (adaptive.isNarrowPhone) 6.dp else 8.dp)
         ) {
             SettingsInlinePill(
                 label = "Privacy Policy",
                 topColor = CandyBlueTop,
                 bottomColor = CandyBlue,
                 textColor = Color.White,
+                isNarrow = adaptive.isNarrowPhone,
                 onClick = {
                     onOpenLegal(
                         "Privacy Policy",
@@ -1406,6 +1421,7 @@ fun PauseSettingsModal(
                 topColor = CandyBlueTop,
                 bottomColor = CandyBlue,
                 textColor = Color.White,
+                isNarrow = adaptive.isNarrowPhone,
                 onClick = onOpenAccountData,
                 modifier = Modifier.weight(1f)
             )
@@ -1414,6 +1430,7 @@ fun PauseSettingsModal(
                 topColor = CandyAmberTop,
                 bottomColor = CandyAmber,
                 textColor = OnCandyAmber,
+                isNarrow = adaptive.isNarrowPhone,
                 onClick = {
                     onOpenLegal(
                         "Contact Support",
@@ -1424,9 +1441,8 @@ fun PauseSettingsModal(
             )
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
 
-        // 4. Clean Footer Buttons (NO card box below Resume!)
         if (inGameplay) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1437,7 +1453,7 @@ fun PauseSettingsModal(
                     onClick = onDismiss,
                     style = CandyStyle.GREEN,
                     icon = Icons.Rounded.PlayArrow,
-                    fontSize = 17.sp,
+                    fontSize = if (adaptive.isNarrowPhone) 15.sp else 17.sp,
                     testTag = "pause_resume_button",
                     modifier = Modifier.weight(1.15f)
                 )
@@ -1446,7 +1462,7 @@ fun PauseSettingsModal(
                     onClick = onRestartLevel,
                     style = CandyStyle.AMBER,
                     icon = Icons.Rounded.Refresh,
-                    fontSize = 16.sp,
+                    fontSize = if (adaptive.isNarrowPhone) 14.sp else 16.sp,
                     testTag = "pause_restart_button",
                     modifier = Modifier.weight(0.95f)
                 )
@@ -1457,7 +1473,7 @@ fun PauseSettingsModal(
                 onClick = onQuitToMap,
                 style = CandyStyle.RED,
                 icon = Icons.Rounded.Home,
-                fontSize = 18.sp,
+                fontSize = if (adaptive.isNarrowPhone) 16.sp else 18.sp,
                 testTag = "pause_home_button",
                 modifier = Modifier.fillMaxWidth()
             )
@@ -1467,7 +1483,7 @@ fun PauseSettingsModal(
                 onClick = onDismiss,
                 style = CandyStyle.RED,
                 icon = Icons.Rounded.Home,
-                fontSize = 18.sp,
+                fontSize = if (adaptive.isNarrowPhone) 16.sp else 18.sp,
                 testTag = "pause_home_button",
                 modifier = Modifier.fillMaxWidth()
             )
@@ -1475,7 +1491,6 @@ fun PauseSettingsModal(
 
         Spacer(Modifier.height(8.dp))
 
-        // Subtle Stitch version caption (tap 7x for hidden DEV panel)
         Text(
             text = "Version ${PlayerState.APP_VERSION}",
             fontFamily = SourceCodeProFamily,
@@ -1503,6 +1518,7 @@ private fun SettingsToggleTile(
     label: String,
     icon: ImageVector,
     active: Boolean,
+    aspectRatio: Float,
     onClick: () -> Unit,
     testTag: String,
     modifier: Modifier = Modifier
@@ -1510,7 +1526,7 @@ private fun SettingsToggleTile(
     val shape = RoundedCornerShape(18.dp)
     Box(
         modifier = modifier
-            .aspectRatio(1.05f)
+            .aspectRatio(aspectRatio)
             .testTag(testTag)
             .shadow(4.dp, shape)
             .clip(shape)
@@ -1527,7 +1543,7 @@ private fun SettingsToggleTile(
                     else Brush.verticalGradient(listOf(Color(0xFF3E2977), RoyalBackdrop))
                 )
                 .border(2.dp, if (active) CreamWell else RoyalRim, shape)
-                .padding(horizontal = 4.dp, vertical = 8.dp),
+                .padding(horizontal = 4.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -1535,17 +1551,18 @@ private fun SettingsToggleTile(
                 imageVector = icon,
                 contentDescription = label,
                 tint = Color.White,
-                modifier = Modifier.size(30.dp)
+                modifier = Modifier.size(28.dp)
             )
             Spacer(Modifier.height(4.dp))
             Text(
                 text = label,
                 fontFamily = RubikFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 11.sp,
+                fontSize = 10.sp,
                 color = Color.White,
                 textAlign = TextAlign.Center,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -1557,6 +1574,7 @@ private fun SettingsInlinePill(
     topColor: Color,
     bottomColor: Color,
     textColor: Color,
+    isNarrow: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -1569,17 +1587,18 @@ private fun SettingsInlinePill(
             .background(Brush.verticalGradient(listOf(topColor, bottomColor)))
             .border(1.5.dp, CreamWell.copy(alpha = 0.9f), shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 6.dp),
+            .padding(horizontal = if (isNarrow) 4.dp else 6.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
             fontFamily = RubikFamily,
             fontWeight = FontWeight.ExtraBold,
-            fontSize = 11.sp,
+            fontSize = if (isNarrow) 10.sp else 11.sp,
             color = textColor,
             textAlign = TextAlign.Center,
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

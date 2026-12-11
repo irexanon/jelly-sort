@@ -59,6 +59,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -79,6 +80,7 @@ import com.example.ui.theme.CandyGreenTop
 import com.example.ui.theme.CreamWell
 import com.example.ui.theme.DynaPuffFamily
 import com.example.ui.theme.GoldCoin
+import com.example.ui.theme.LocalAdaptiveSpec
 import com.example.ui.theme.OnCandyAmber
 import com.example.ui.theme.OnCreamWell
 import com.example.ui.theme.PrimaryAmethyst
@@ -92,6 +94,7 @@ import kotlinx.coroutines.delay
 fun SplashScreen(
     onFinished: () -> Unit
 ) {
+    val adaptive = LocalAdaptiveSpec.current
     var targetProgress by remember { mutableFloatStateOf(0.15f) }
     var ready by remember { mutableStateOf(false) }
 
@@ -122,19 +125,25 @@ fun SplashScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 28.dp, vertical = 32.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    horizontal = if (adaptive.isNarrowPhone) 18.dp else 28.dp,
+                    vertical = if (adaptive.isShortHeight) 16.dp else 32.dp
+                ),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(if (adaptive.isShortHeight) 6.dp else 12.dp))
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                val logoSize = adaptive.splashLogoSize
+                val logoCorner = if (adaptive.isVeryShortHeight) 24.dp else 36.dp
                 Box(
                     modifier = Modifier
-                        .size(164.dp)
-                        .shadow(16.dp, RoundedCornerShape(36.dp))
-                        .clip(RoundedCornerShape(36.dp))
-                        .border(4.dp, CreamWell, RoundedCornerShape(36.dp))
+                        .size(logoSize)
+                        .shadow(16.dp, RoundedCornerShape(logoCorner))
+                        .clip(RoundedCornerShape(logoCorner))
+                        .border(4.dp, CreamWell, RoundedCornerShape(logoCorner))
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.ic_jelly_sort_icon_1797003959514),
@@ -144,22 +153,28 @@ fun SplashScreen(
                     )
                 }
 
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(if (adaptive.isShortHeight) 14.dp else 22.dp))
 
                 StrokedText(
                     text = "JELLY SORT",
-                    fontSize = 42.sp,
+                    fontSize = when {
+                        adaptive.isVeryShortHeight -> 32.sp
+                        adaptive.isNarrowPhone -> 36.sp
+                        else -> 42.sp
+                    },
                     color = GoldCoin,
                     strokeWidthPx = 10f
                 )
                 Spacer(Modifier.height(6.dp))
                 StrokedText(
                     text = "Sweet Color Puzzle Saga",
-                    fontSize = 18.sp,
+                    fontSize = if (adaptive.isNarrowPhone || adaptive.isVeryShortHeight) 15.sp else 18.sp,
                     color = CreamWell,
                     strokeWidthPx = 5f
                 )
             }
+
+            Spacer(Modifier.height(if (adaptive.isShortHeight) 16.dp else 24.dp))
 
             Column(
                 modifier = Modifier
@@ -173,7 +188,7 @@ fun SplashScreen(
                         onClick = onFinished,
                         style = CandyStyle.GREEN,
                         icon = Icons.Rounded.PlayArrow,
-                        fontSize = 20.sp,
+                        fontSize = if (adaptive.isNarrowPhone) 18.sp else 20.sp,
                         testTag = "splash_play_button",
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -211,22 +226,19 @@ fun SplashScreen(
                     text = "200 Solvable Levels • Offline Ready",
                     fontFamily = RubikFamily,
                     fontSize = 12.sp,
-                    color = CreamWell.copy(alpha = 0.85f)
+                    color = CreamWell.copy(alpha = 0.85f),
+                    textAlign = TextAlign.Center
                 )
             }
         }
     }
 }
 
-/**
- * Matches stitch_jelly_saga_ui_ux_design/privacy_ad_consent_gdpr/code.html:
- * Shield header icon + "Privacy & Ads", Cream well with 2 glossy candy toggle rows,
- * full-width glossy green "Accept & Play", underlined "Use Essential Only" link!
- */
 @Composable
 fun PrivacyConsentScreen(
     onConsentChosen: (personalizedAds: Boolean) -> Unit
 ) {
+    val adaptive = LocalAdaptiveSpec.current
     var personalizedAds by remember { mutableStateOf(true) }
     var analyticsEnabled by remember { mutableStateOf(true) }
 
@@ -239,7 +251,7 @@ fun PrivacyConsentScreen(
             onDismiss = null,
             showCloseButton = false
         ) {
-            CreamWellCard(padding = PaddingValues(16.dp)) {
+            CreamWellCard(padding = PaddingValues(if (adaptive.isNarrowPhone) 12.dp else 16.dp)) {
                 Text(
                     text = "We save your saga progress locally on your device and keep Jelly Sort free with optional rewarded videos. Choose your preferences below.",
                     fontFamily = RubikFamily,
@@ -272,18 +284,18 @@ fun PrivacyConsentScreen(
                 )
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(14.dp))
 
             GlossyButton(
                 text = "Accept & Play",
                 onClick = { onConsentChosen(personalizedAds) },
                 style = CandyStyle.GREEN,
-                fontSize = 19.sp,
+                fontSize = if (adaptive.isNarrowPhone) 17.sp else 19.sp,
                 testTag = "privacy_accept_button",
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
 
             Text(
                 text = "Use Essential Only",
@@ -320,7 +332,9 @@ private fun CandyToggleRow(
                 fontFamily = DynaPuffFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 15.sp,
-                color = OnCreamWell
+                color = OnCreamWell,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = subtitle,
@@ -330,7 +344,6 @@ private fun CandyToggleRow(
             )
         }
         Spacer(Modifier.width(10.dp))
-        // Stitch-style glossy candy toggle pill
         Box(
             modifier = Modifier
                 .width(56.dp)
@@ -354,15 +367,11 @@ private fun CandyToggleRow(
     }
 }
 
-/**
- * Matches stitch_jelly_saga_ui_ux_design/age_gate_families_policy/code.html:
- * Cake header icon + "Age Check", Cream well with blue circular +/- stepper around recessed box,
- * 3 quick brackets with glossy amber active highlight, full-width glossy green "Continue"!
- */
 @Composable
 fun AgeGateScreen(
     onAgeConfirmed: (ageYears: Int) -> Unit
 ) {
+    val adaptive = LocalAdaptiveSpec.current
     var selectedAge by remember { mutableIntStateOf(24) }
     val isUnder13 = selectedAge < 13
 
@@ -375,7 +384,7 @@ fun AgeGateScreen(
             onDismiss = null,
             showCloseButton = false
         ) {
-            CreamWellCard(padding = PaddingValues(16.dp)) {
+            CreamWellCard(padding = PaddingValues(if (adaptive.isNarrowPhone) 12.dp else 16.dp)) {
                 Text(
                     text = "How old are you?",
                     fontFamily = DynaPuffFamily,
@@ -395,9 +404,8 @@ fun AgeGateScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(14.dp))
 
-                // Stitch Age Stepper: Blue minus | Recessed Age Box | Blue plus
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.Center,
@@ -408,25 +416,25 @@ fun AgeGateScreen(
                         contentDescription = "Decrease age",
                         onClick = { if (selectedAge > 4) selectedAge-- },
                         style = CandyStyle.BLUE,
-                        size = 48.dp,
+                        size = if (adaptive.isNarrowPhone) 44.dp else 48.dp,
                         testTag = "age_minus_button"
                     )
-                    Spacer(Modifier.width(18.dp))
+                    Spacer(Modifier.width(if (adaptive.isNarrowPhone) 12.dp else 18.dp))
                     Surface(
                         shape = RoundedCornerShape(18.dp),
                         color = SurfaceContainer,
                         border = BorderStroke(2.dp, RoyalRim),
-                        modifier = Modifier.widthIn(min = 116.dp)
+                        modifier = Modifier.widthIn(min = if (adaptive.isNarrowPhone) 100.dp else 116.dp)
                     ) {
                         Column(
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
                                 text = if (selectedAge >= 99) "99+" else "$selectedAge",
                                 fontFamily = DynaPuffFamily,
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 34.sp,
+                                fontSize = if (adaptive.isNarrowPhone) 30.sp else 34.sp,
                                 color = OnCreamWell
                             )
                             Text(
@@ -438,20 +446,19 @@ fun AgeGateScreen(
                             )
                         }
                     }
-                    Spacer(Modifier.width(18.dp))
+                    Spacer(Modifier.width(if (adaptive.isNarrowPhone) 12.dp else 18.dp))
                     GlossyCircleButton(
                         icon = Icons.Rounded.Add,
                         contentDescription = "Increase age",
                         onClick = { if (selectedAge < 99) selectedAge++ },
                         style = CandyStyle.BLUE,
-                        size = 48.dp,
+                        size = if (adaptive.isNarrowPhone) 44.dp else 48.dp,
                         testTag = "age_plus_button"
                     )
                 }
 
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(14.dp))
 
-                // Quick Age Brackets (Stitch amber highlight on selected bracket!)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -480,9 +487,10 @@ fun AgeGateScreen(
                                 text = label,
                                 fontFamily = RubikFamily,
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 12.sp,
+                                fontSize = if (adaptive.isNarrowPhone) 11.sp else 12.sp,
                                 color = if (active) OnCandyAmber else OnCreamWell,
                                 textAlign = TextAlign.Center,
+                                maxLines = 1,
                                 modifier = Modifier.padding(vertical = 12.dp)
                             )
                         }
@@ -518,13 +526,13 @@ fun AgeGateScreen(
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(14.dp))
 
             GlossyButton(
                 text = "Continue",
                 onClick = { onAgeConfirmed(selectedAge) },
                 style = CandyStyle.GREEN,
-                fontSize = 19.sp,
+                fontSize = if (adaptive.isNarrowPhone) 17.sp else 19.sp,
                 testTag = "age_confirm_button",
                 modifier = Modifier.fillMaxWidth()
             )
@@ -532,14 +540,13 @@ fun AgeGateScreen(
     }
 }
 
-/**
- * Matches stitch_jelly_saga_ui_ux_design/how_to_play_tutorial/code.html:
- * 3 clean Cream Well cards with bordered square visuals + glossy green "Let's Play!" button!
- */
 @Composable
 fun HowToPlayScreen(
     onStartPlaying: () -> Unit
 ) {
+    val adaptive = LocalAdaptiveSpec.current
+    val thumbSize = if (adaptive.isNarrowPhone) 48.dp else 56.dp
+
     Box(modifier = Modifier.fillMaxSize()) {
         CandyMeadowBackground(darkenAlpha = 0.42f, blurred = true)
 
@@ -549,9 +556,7 @@ fun HowToPlayScreen(
             showCloseButton = true
         ) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 // Step 1
@@ -559,7 +564,7 @@ fun HowToPlayScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
-                                .size(56.dp)
+                                .size(thumbSize)
                                 .clip(RoundedCornerShape(16.dp))
                                 .background(RoyalDeep)
                                 .border(2.dp, RoyalRim, RoundedCornerShape(16.dp))
@@ -574,7 +579,7 @@ fun HowToPlayScreen(
                                 text = "Sort Matching Jellies",
                                 fontFamily = DynaPuffFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp,
+                                fontSize = if (adaptive.isNarrowPhone) 15.sp else 16.sp,
                                 color = OnCreamWell
                             )
                             Text(
@@ -592,7 +597,7 @@ fun HowToPlayScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
-                                .size(56.dp)
+                                .size(thumbSize)
                                 .clip(RoundedCornerShape(16.dp))
                                 .background(CandyBlue.copy(alpha = 0.16f))
                                 .border(2.dp, RoyalRim, RoundedCornerShape(16.dp)),
@@ -602,7 +607,7 @@ fun HowToPlayScreen(
                                 imageVector = Icons.Rounded.Inventory2,
                                 contentDescription = null,
                                 tint = CandyBlue,
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.size(if (adaptive.isNarrowPhone) 28.dp else 32.dp)
                             )
                         }
                         Spacer(Modifier.width(12.dp))
@@ -611,7 +616,7 @@ fun HowToPlayScreen(
                                 text = "Park in Holding Tray",
                                 fontFamily = DynaPuffFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp,
+                                fontSize = if (adaptive.isNarrowPhone) 15.sp else 16.sp,
                                 color = OnCreamWell
                             )
                             Text(
@@ -629,7 +634,7 @@ fun HowToPlayScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
-                                .size(56.dp)
+                                .size(thumbSize)
                                 .clip(RoundedCornerShape(16.dp))
                                 .background(CandyAmberTop.copy(alpha = 0.25f))
                                 .border(2.dp, RoyalRim, RoundedCornerShape(16.dp)),
@@ -639,7 +644,7 @@ fun HowToPlayScreen(
                                 imageVector = Icons.Rounded.AutoFixHigh,
                                 contentDescription = null,
                                 tint = PrimaryAmethyst,
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.size(if (adaptive.isNarrowPhone) 28.dp else 32.dp)
                             )
                         }
                         Spacer(Modifier.width(12.dp))
@@ -648,7 +653,7 @@ fun HowToPlayScreen(
                                 text = "Combos & Power-Ups",
                                 fontFamily = DynaPuffFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp,
+                                fontSize = if (adaptive.isNarrowPhone) 15.sp else 16.sp,
                                 color = OnCreamWell
                             )
                             Text(
@@ -669,7 +674,7 @@ fun HowToPlayScreen(
                 onClick = onStartPlaying,
                 style = CandyStyle.GREEN,
                 icon = Icons.Rounded.PlayArrow,
-                fontSize = 19.sp,
+                fontSize = if (adaptive.isNarrowPhone) 17.sp else 19.sp,
                 testTag = "how_to_play_start_button",
                 modifier = Modifier.fillMaxWidth()
             )

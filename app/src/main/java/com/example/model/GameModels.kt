@@ -279,6 +279,16 @@ data class PlayerState(
     fun hasInfiniteLives(nowMs: Long): Boolean = infiniteLivesUntilMs > nowMs
 }
 
+data class PourAnimationEvent(
+    val seq: Int,
+    val fromColumn: Int,      // >= 0 for board column, -1 - trayIdx for tray slot
+    val toColumn: Int,        // >= 0 for board column, -1 - trayIdx for tray slot
+    val color: JellyColor,
+    val count: Int,
+    val fromTopSlot: Int,     // 0..6 slot index of the top-most moved jelly (0 for tray)
+    val toStartSlot: Int      // 0..6 slot index where moved stack starts landing (0 for tray)
+)
+
 data class BoardUiState(
     val levelConfig: LevelConfig,
     val columns: List<ColumnState>,
@@ -301,7 +311,11 @@ data class BoardUiState(
     val shakeSeq: Int = 0,
     val undoStackSize: Int = 0,
     val trayAdUnlockedThisLevel: Boolean = false,
-    val lastMoveTimestampMs: Long = 0L
+    val lastMoveTimestampMs: Long = 0L,
+    val pourAnimSeq: Int = 0,
+    val lastPourEvent: PourAnimationEvent? = null,
+    val lastSortedColumnIndex: Int? = null,
+    val sortedBurstSeq: Int = 0
 ) {
     val sortedColumnsCount: Int get() = columns.count { it.isSorted }
     val goalColumnsCount: Int get() = levelConfig.colorCount

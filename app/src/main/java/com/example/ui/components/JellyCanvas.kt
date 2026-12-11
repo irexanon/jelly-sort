@@ -91,17 +91,58 @@ fun JellyBlock(
     modifier: Modifier = Modifier,
     isLifted: Boolean = false,
     isSmashHighlight: Boolean = false,
+    landedSeq: Int = 0,
     cornerRadiusDp: Dp = 10.dp
 ) {
     val reducedMotion = LocalReducedMotion.current
     val liftOffset by animateDpAsState(
-        targetValue = if (isLifted && !reducedMotion) (-10).dp else 0.dp,
+        targetValue = if (isLifted && !reducedMotion) (-9).dp else 0.dp,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium
         ),
         label = "jellyLift"
     )
+
+    // Gentle floating bob when lifted/selected
+    val bobDp = if (isLifted && !reducedMotion) {
+        val infinite = rememberInfiniteTransition(label = "jellyBob")
+        val bob by infinite.animateFloat(
+            initialValue = -2.2f,
+            targetValue = 2.2f,
+            animationSpec = infiniteRepeatable(tween(420), RepeatMode.Reverse),
+            label = "bobY"
+        )
+        bob.dp
+    } else 0.dp
+
+    // Juicy squash-and-stretch jiggle when a jelly lands into this slot
+    val squashX = remember { Animatable(1f) }
+    val squashY = remember { Animatable(1f) }
+    LaunchedEffect(landedSeq) {
+        if (landedSeq > 0 && !reducedMotion) {
+            squashX.snapTo(1.22f)
+            squashY.snapTo(0.76f)
+            launch {
+                squashX.animateTo(
+                    1f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                )
+            }
+            launch {
+                squashY.animateTo(
+                    1f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                )
+            }
+        }
+    }
 
     val topCol = remember(color) { Color(color.topHex) }
     val botCol = remember(color) { Color(color.bottomHex) }
@@ -110,7 +151,12 @@ fun JellyBlock(
 
     Canvas(
         modifier = modifier
-            .offset(y = liftOffset)
+            .offset(y = liftOffset + bobDp)
+            .graphicsLayer {
+                scaleX = squashX.value * (if (isLifted && !reducedMotion) 1.04f else 1f)
+                scaleY = squashY.value * (if (isLifted && !reducedMotion) 1.04f else 1f)
+                transformOrigin = TransformOrigin(0.5f, 0.92f)
+            }
             .semantics { contentDescription = "${color.displayName} jelly" }
     ) {
         val w = size.width
